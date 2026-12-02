@@ -34,6 +34,17 @@ test_that("the probit model exposes no sigma variable", {
   expect_false("sigma" %in% posterior::variables(draws))
 })
 
+test_that("binary posterior draws include the sampled intercept", {
+  skip_if_not_installed("posterior")
+  fit <- probit_fit()
+  draws <- posterior::as_draws_df(fit)
+
+  expect_true(all(c("beta0", "baseline_probability") %in%
+                    posterior::variables(draws)))
+  expect_length(draws$beta0, fit$n_draws)
+  expect_true(is.finite(summary(fit)$baseline_probability_mean))
+})
+
 test_that("the heteroscedastic model exposes no sigma variable", {
   skip_if_not_installed("posterior")
   fixture <- small_fixture()

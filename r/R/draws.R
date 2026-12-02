@@ -8,6 +8,9 @@
 #' `dimension_count` the mean cells and mean active covariates per mean
 #' tessellation, and, where the model samples them, `df`, `cutpoint[k]`,
 #' `bandwidth[j]`, `inclusion_weight[j]` and `concentration`.
+#' Binary probit fits also carry `beta0` and `baseline_probability =
+#' Phi(beta0)` per draw. The latter is the probability at zero ensemble
+#' contribution, not the marginal class prevalence.
 #'
 #' @param object An object of class `"thiessen"`.
 #' @return A double matrix, one row per kept draw.
@@ -40,6 +43,16 @@ draws_matrix_of <- function(object) {
   if (length(extras$concentration) > 0L) {
     blocks$concentration <- matrix(
       extras$concentration, ncol = 1L, dimnames = list(NULL, "concentration")
+    )
+  }
+  if (length(extras$intercept) > 0L) {
+    blocks$beta0 <- matrix(
+      extras$intercept, ncol = 1L, dimnames = list(NULL, "beta0")
+    )
+    blocks$baseline_probability <- matrix(
+      extras$baseline_probability,
+      ncol = 1L,
+      dimnames = list(NULL, "baseline_probability")
     )
   }
   do.call(cbind, blocks)

@@ -4,19 +4,27 @@
 \alias{probit_outcome}
 \title{The binary probit outcome family}
 \usage{
-probit_outcome(offset = NULL)
+probit_outcome(offset = NULL, estimate_intercept = TRUE, sigma_beta = 1)
 }
 \arguments{
-\item{offset}{The offset c. \code{NULL}, the default, resolves to
-Phi^-1(ybar) at fit, the BART \code{binaryOffset} default.}
+\item{offset}{A fixed beta_0 used when \code{estimate_intercept = FALSE}.
+Supplying \code{offset} with the default \code{estimate_intercept} selects the
+fixed-intercept mode for compatibility.}
+
+\item{estimate_intercept}{Whether to estimate beta_0. Default \code{TRUE}.
+When \code{FALSE}, beta_0 is fixed at \code{offset}, or zero if \code{offset} is
+\code{NULL}.}
+
+\item{sigma_beta}{Standard deviation of the N(0, sigma_beta^2) prior.
+Default 1.}
 }
 \value{
 An object of class \code{c("thiessen_probit", "thiessen_outcome")}.
 }
 \description{
-P(y = 1 | x) = Phi(c + f(x)) with the Albert and Chib (1993) latent
-augmentation. The latent scale is fixed at 1 for identification, so a
-variance ensemble is not available under this family.
+P(y = 1 | x) = Phi(beta_0 + f(x)) with the Albert and Chib (1993)
+latent augmentation. By default beta_0 is sampled with prior
+N(0, sigma_beta^2); the latent scale is fixed at 1.
 }
 \examples{
 probit_outcome()

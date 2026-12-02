@@ -2,17 +2,16 @@
 //! [`Outcome::Probit`](crate::Outcome::Probit):
 //!
 //! ```text
-//! y_i in {0, 1},   P(y_i = 1 | x_i) = Phi(c + f(x_i)),   f(x) = sum_{j=1}^m g(x; T_j, M_j),
+//! y_i in {0, 1},   P(y_i = 1 | x_i) = Phi(beta_0 + f(x_i)),
+//! f(x) = sum_{j=1}^m g(x; T_j, M_j),
 //! ```
 //!
-//! Phi the standard normal distribution function and c a fixed offset.
-//! The sampler is the data augmentation of Albert and Chib (1993): a latent
-//! z_i ~ N(c + f(x_i), 1), truncated to z_i > 0 when y_i = 1 and to
-//! z_i < 0 when y_i = 0, is refreshed before each sweep (Robert 1995
-//! exponential rejection for the truncated draw), and the mean ensemble is
-//! then updated as in the Gaussian model with z - c as the response and
-//! unit variance. This is the construction of Chipman, George and McCulloch
-//! (2010), s. 4, with tessellations in place of trees.
+//! with beta_0 ~ N(0, sigma_beta^2). At each sweep, a latent
+//! z_i ~ N(beta_0 + f(x_i), 1) truncated to the side required by y_i is
+//! drawn, then beta_0 is drawn from its Gaussian conditional, then the
+//! mean ensemble is updated with z - beta_0 and unit variance. The
+//! truncated draw uses Robert's (1995) exact exponential-rejection
+//! algorithm.
 //!
 //! # Priors
 //!
@@ -23,19 +22,16 @@
 //! model. The structural priors (cells, active covariates, centres) are
 //! those of the Gaussian model.
 //!
-//! # Fixed rather than estimated
+//! # Intercept
 //!
-//! The latent variance is 1: it is not identified in a probit model and
-//! no sigma^2 is drawn or reported. The offset c is fixed at
-//! [`Config::offset`](crate::Config::offset), which defaults to
-//! Phi^-1(ybar) (BART `binaryOffset`); the initial state is f = 0, the
-//! offset carrying the mean. Chipman, George and McCulloch (2010) centre
-//! at c = 0; the authors' Binary AddiVortes script has no offset and
-//! initialises the latent fit at ybar.
+//! The intercept starts at Phi^-1((sum(y) + 0.5) / (n + 1)) and is then
+//! sampled at every sweep; prevalence is not its prior mean. Setting
+//! `estimate_intercept = false` fixes it at `offset`, or at zero when no
+//! offset is given. The latent variance remains fixed at 1.
 //!
 //! # Correspondence
 //!
-//! With BART `pbart`: m = `ntree`, k = `k`, c = `binaryOffset`, burn_in =
+//! With BART `pbart`: m = `ntree`, k = `k`, burn_in =
 //! `nskip`, draws = `ndpost`, thinning = `keepevery`. The crate's defaults
 //! are k = 3 and m = 200; `pbart` defaults to k = 2 and `ntree = 50`. With
 //! the authors' script (`AddiVortes_Algorithm`): m = `m`, k = `k`,
@@ -45,7 +41,7 @@
 //! # Fitted model
 //!
 //! `predict` is the posterior mean of P(y = 1 | x) and `predict_draws` its
-//! per-draw values; `predict_latent` is c + f(x) per draw;
+//! per-draw values; `predict_latent` is beta_0 + f(x) per draw;
 //! `credible_interval` is on the probability scale; `log_likelihood` is the
 //! Bernoulli log-likelihood; `prediction_interval` and `predict_variance`
 //! return [`Error::NotApplicable`](crate::Error::NotApplicable);
@@ -63,15 +59,14 @@ use crate::maths;
 use crate::outcome::{OutcomeModel, RequiredData, Sigma2Mode};
 use crate::rng::{self, Rng};
 
-/// The probit outcome behind the [`OutcomeModel`] contract: labels in
-/// {0, 1}, a fixed offset c, and the Albert and Chib (1993) latent
-/// response refreshed each sweep by the Robert (1995) truncated draw. The
-/// latent variance is fixed at 1, so the scale mode is `Fixed(1.0)` and
-/// no variance ensemble may attach.
+/// The probit outcome behind the [`OutcomeModel`] contract.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ProbitOutcome {
     labels: Vec<f64>,
-    offset: f64,
+    intercept: f64,
+    estimate_intercept: bool,
+    sigma_beta: f64,
+    fixed_offset: f64,
 }
 
 impl ProbitOutcome {
@@ -80,18 +75,24 @@ impl ProbitOutcome {
     /// on [-3, 3] (Chipman, George and McCulloch 2010, s. 4).
     pub(crate) const CELL_PRIOR_HALF_WIDTH: f64 = 3.0;
 
-    /// An outcome with the offset resolved: the configured value, or
-    /// Phi^-1(ybar) (the BART package's `binaryOffset`).
-    pub(crate) fn new(offset: Option<f64>, mean_y: f64) -> Self {
+    /// An outcome with its prior and fixed-offset settings.
+    pub(crate) fn new(
+        estimate_intercept: bool,
+        sigma_beta: f64,
+        fixed_offset: Option<f64>,
+    ) -> Self {
         Self {
             labels: Vec::new(),
-            offset: offset.unwrap_or_else(|| maths::normal_quantile(mean_y)),
+            intercept: fixed_offset.unwrap_or(0.0),
+            estimate_intercept,
+            sigma_beta,
+            fixed_offset: fixed_offset.unwrap_or(0.0),
         }
     }
 
-    /// The offset c of P(y = 1 | x) = Phi(c + f(x)).
-    pub(crate) fn offset(&self) -> f64 {
-        self.offset
+    /// The current intercept of P(y = 1 | x) = Phi(beta_0 + f(x)).
+    pub(crate) fn intercept(&self) -> f64 {
+        self.intercept
     }
 
     /// The labels the latent response conditions on.
@@ -112,13 +113,19 @@ impl OutcomeModel for ProbitOutcome {
 
     fn init(&mut self, y: &[f64]) {
         self.labels = y.to_vec();
+        self.intercept = if self.estimate_intercept {
+            let prevalence = (y.iter().sum::<f64>() + 0.5) / (y.len() as f64 + 1.0);
+            maths::normal_quantile(prevalence)
+        } else {
+            self.fixed_offset
+        };
     }
 
     fn draw_extra(&mut self, _y: &[f64], _total: &[f64], _precision: &[f64], _rng: &mut Rng) {}
 
-    /// z_i ~ N(c + f(x_i), 1) truncated to z_i > 0 when y_i = 1 and
-    /// z_i < 0 when y_i = 0; the working response is z_i - c. The
-    /// precisions are not read: the latent variance is fixed at 1.
+    /// Draw z_i with its current intercept and ensemble mean. The
+    /// intercept update and subtraction from the working response follow
+    /// in `after_working_response`.
     fn working_response(
         &mut self,
         total: &[f64],
@@ -127,13 +134,28 @@ impl OutcomeModel for ProbitOutcome {
         rng: &mut Rng,
     ) {
         for ((slot, &label), &f) in y.iter_mut().zip(self.labels.iter()).zip(total) {
-            let mean = f + self.offset;
+            let mean = f + self.intercept;
             let z = if label == 1.0 {
                 mean + rng::truncated_standard_normal_above(-mean, rng)
             } else {
                 mean - rng::truncated_standard_normal_above(mean, rng)
             };
-            *slot = z - self.offset;
+            *slot = z;
+        }
+    }
+
+    fn after_working_response(&mut self, total: &[f64], y: &mut [f64], rng: &mut Rng) {
+        if self.estimate_intercept {
+            self.intercept = sample_intercept(y, total, self.sigma_beta, rng);
+        }
+        for z in y {
+            *z -= self.intercept;
+        }
+    }
+
+    fn prior_only(&mut self, rng: &mut Rng) {
+        if self.estimate_intercept {
+            self.intercept = self.sigma_beta * rng::standard_normal(rng);
         }
     }
 
@@ -150,6 +172,16 @@ impl OutcomeModel for ProbitOutcome {
     }
 }
 
+fn sample_intercept(z: &[f64], f: &[f64], sigma_beta: f64, rng: &mut Rng) -> f64 {
+    let variance = 1.0 / (z.len() as f64 + 1.0 / sigma_beta.powi(2));
+    let mean = variance
+        * z.iter()
+            .zip(f)
+            .map(|(&latent, &ensemble)| latent - ensemble)
+            .sum::<f64>();
+    mean + variance.sqrt() * rng::standard_normal(rng)
+}
+
 #[cfg(test)]
 mod outcome_tests {
     use super::*;
@@ -158,10 +190,10 @@ mod outcome_tests {
     #[test]
     fn the_probit_outcome_answers_the_contract() {
         let labels = [1.0, 0.0, 1.0];
-        let mut outcome = ProbitOutcome::new(None, 2.0 / 3.0);
-        assert!((maths::normal_cdf(outcome.offset()) - 2.0 / 3.0).abs() < 1e-9);
-        assert_eq!(ProbitOutcome::new(Some(0.25), 0.5).offset(), 0.25);
+        let mut outcome = ProbitOutcome::new(true, 1.0, None);
         outcome.init(&labels);
+        assert!((maths::normal_cdf(outcome.intercept()) - 2.5 / 4.0).abs() < 1e-9);
+        assert_eq!(ProbitOutcome::new(false, 1.0, Some(0.25)).intercept(), 0.25);
         assert_eq!(outcome.labels(), &labels);
         assert_eq!(outcome.required_data(), RequiredData::Binary);
         assert_eq!(outcome.sigma2_mode(), Sigma2Mode::Fixed(1.0));
@@ -171,10 +203,32 @@ mod outcome_tests {
         let mut y = vec![0.0; 3];
         outcome.working_response(&[0.0, 0.0, 0.0], &[1.0; 3], &mut y, &mut rng);
         for (z, &label) in y.iter().zip(&labels) {
-            assert_eq!((z + outcome.offset() > 0.0), label == 1.0);
+            assert_eq!((*z > 0.0), label == 1.0);
         }
         outcome.set_labels(&[0.0, 1.0, 0.0]);
         assert_eq!(outcome.labels(), &[0.0, 1.0, 0.0]);
+    }
+
+    #[test]
+    fn intercept_conditional_matches_its_gaussian_full_conditional() {
+        let z = [0.2, 1.1, -0.4, 0.7];
+        let f = [0.1, 0.5, 0.2, -0.3];
+        let sigma_beta = 1.4_f64;
+        let variance = 1.0 / (z.len() as f64 + 1.0 / sigma_beta.powi(2));
+        let mean = variance * z.iter().zip(f).map(|(&zi, fi)| zi - fi).sum::<f64>();
+        let mut rng = chain_rng(82);
+        let n = 100_000;
+        let draws: Vec<f64> = (0..n)
+            .map(|_| sample_intercept(&z, &f, sigma_beta, &mut rng))
+            .collect();
+        let observed_mean = draws.iter().sum::<f64>() / n as f64;
+        let observed_variance = draws
+            .iter()
+            .map(|value| (value - observed_mean).powi(2))
+            .sum::<f64>()
+            / n as f64;
+        assert!((observed_mean - mean).abs() < 0.015);
+        assert!((observed_variance - variance).abs() < 0.015);
     }
 }
 

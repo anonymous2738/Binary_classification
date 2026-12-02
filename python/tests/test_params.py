@@ -38,6 +38,12 @@ def test_the_family_serialises_as_the_outcome_group():
     assert gaussian()._core() == {"gaussian": {"nu": 6.0, "q": 0.85}}
     assert probit()._core() == {"probit": {}}
     assert probit(offset=0.5)._core() == {"probit": {"offset": 0.5}}
+    assert probit(sigma_beta=2.0)._core() == {
+        "probit": {"sigma_beta": 2.0}
+    }
+    assert probit(estimate_intercept=False)._core() == {
+        "probit": {"estimate_intercept": False}
+    }
 
 
 def test_repr_reads_as_the_constructor():

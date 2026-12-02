@@ -342,6 +342,29 @@ class FittedModel:
         """Tuple of str: the fit-time warnings."""
         return tuple(self._fitted.warnings)
 
+    @property
+    def intercept_draws(self) -> npt.NDArray[np.float64]:
+        """Retained beta_0 draws for probit fits; empty for other models."""
+        return self._fitted.intercept_draws()
+
+    @property
+    def mean_intercept(self) -> float | None:
+        """Posterior mean of beta_0 for probit fits, otherwise ``None``."""
+        value = self._fitted.mean_intercept()
+        return None if value is None else float(value)
+
+    @property
+    def baseline_probability_draws(self) -> npt.NDArray[np.float64]:
+        """Retained Phi(beta_0) draws, the probability at zero ensemble output."""
+        return self._fitted.baseline_probability_draws()
+
+    def intercept_credible_interval(
+        self, level: float = 0.95
+    ) -> npt.NDArray[np.float64] | None:
+        """Central credible interval for beta_0, or ``None`` outside probit."""
+        interval = self._fitted.intercept_credible_interval(float(level))
+        return None if interval is None else np.asarray(interval, dtype=np.float64)
+
     def predict(self, X: Any) -> npt.NDArray[np.float64]:
         """Return the posterior mean at each row of `X`.
 

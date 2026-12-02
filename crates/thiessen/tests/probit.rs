@@ -34,10 +34,53 @@ fn labels_are_validated_at_the_boundary() {
     ));
     let fitted = fit(&config(), &x, &[0.0, 1.0, 1.0, 0.0], 1).unwrap();
     assert_eq!(fitted.model_name(), "probit");
-    // The default offset is Phi^-1(ybar) = 0 at ybar = 1/2.
-    assert!(fitted.config().offset().unwrap().abs() < 1e-9);
+    assert!(matches!(
+        fitted.config().outcome,
+        Outcome::Probit(ref params) if params.estimate_intercept && params.sigma_beta == 1.0
+    ));
+    assert_eq!(fitted.intercept_draws().len(), 10);
+    assert!(fitted.mean_intercept().is_some());
+    assert_eq!(fitted.baseline_probability_draws().len(), 10);
     let explicit = fit(&config().with_offset(0.3), &x, &[0.0, 1.0, 1.0, 0.0], 1).unwrap();
     assert_eq!(explicit.config().offset(), Some(0.3));
+    assert_eq!(explicit.intercept_draws(), &[0.3; 10]);
+    let interval = explicit.intercept_credible_interval(0.9).unwrap().unwrap();
+    assert_eq!(interval.lower, 0.3);
+    assert_eq!(interval.upper, 0.3);
+    let latent = explicit.predict_latent(&x).unwrap();
+    let draws = explicit.predict_draws(&x).unwrap();
+    for (latent_draw, probability_draw) in latent.iter().zip(&draws) {
+        for (&value, &probability) in latent_draw.iter().zip(probability_draw) {
+            assert!((normal_cdf(value) - probability).abs() < 1e-14);
+        }
+    }
+    let posterior_mean = explicit.predict(&x).unwrap();
+    for (row, mean) in posterior_mean.iter().enumerate() {
+        let expected = draws.iter().map(|draw| draw[row]).sum::<f64>() / draws.len() as f64;
+        assert!((mean - expected).abs() < 1e-14);
+    }
+}
+
+#[test]
+fn disabling_the_intercept_recovers_the_zero_intercept_model() {
+    let x = Data::from_rows(&[
+        [0.0, 0.0],
+        [0.2, 0.8],
+        [0.5, 0.3],
+        [0.8, 0.2],
+        [1.0, 1.0],
+        [0.4, 0.9],
+    ])
+    .unwrap();
+    let labels = [0.0, 1.0, 0.0, 1.0, 1.0, 0.0];
+    let no_intercept = fit(&config().with_estimate_intercept(false), &x, &labels, 19).unwrap();
+    let fixed_zero = fit(&config().with_offset(0.0), &x, &labels, 19).unwrap();
+
+    assert_eq!(
+        no_intercept.predict_draws(&x).unwrap(),
+        fixed_zero.predict_draws(&x).unwrap()
+    );
+    assert_eq!(no_intercept.intercept_draws(), &[0.0; 10]);
 }
 
 /// A probit Friedman function: P(y = 1 | x) = Phi(f(x)) with f the

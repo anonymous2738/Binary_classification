@@ -241,8 +241,11 @@ print.thiessen <- function(x, ...) {
 summary.thiessen <- function(object, ...) {
   probs <- c(0.025, 0.25, 0.5, 0.75, 0.975)
   draws <- core_call(core_sigma(fit_state(object)))
+  extras <- core_call(core_posterior_draws(fit_state(object)))
+  intercept <- extras$intercept
   structure(
-    list(
+    c(
+      list(
       call = object$call,
       model = object$model,
       nobs = nobs(object),
@@ -255,6 +258,14 @@ summary.thiessen <- function(object, ...) {
       residuals = quantile(object$residuals, probs),
       sigma = if (length(draws) > 0L) quantile(draws, probs) else NULL,
       warnings = object$warnings
+      ),
+      if (length(intercept) > 0L) {
+        list(
+          intercept_mean = mean(intercept),
+          intercept_interval = quantile(intercept, c(0.025, 0.975)),
+          baseline_probability_mean = mean(extras$baseline_probability)
+        )
+      }
     ),
     class = "summary.thiessen"
   )
@@ -281,6 +292,15 @@ print.summary.thiessen <- function(x, ...) {
   if (!is.null(x$sigma)) {
     cat("\nsigma:\n")
     print(x$sigma)
+  }
+  if (!is.null(x$intercept_mean)) {
+    cat("\nBinary probit intercept:\n")
+    cat(sprintf("Posterior mean %.4g\n", x$intercept_mean))
+    print(x$intercept_interval)
+    cat(sprintf(
+      "Baseline probability at zero ensemble contribution %.4g\n",
+      x$baseline_probability_mean
+    ))
   }
   cat(sprintf("\nIn-sample RMSE %.4g\n", x$in_sample_rmse))
   cat(convergence_line(x), "\n", sep = "")

@@ -271,6 +271,36 @@ impl Fitted {
         PyArray1::from_vec(py, self.inner.concentration_draws().to_vec())
     }
 
+    /// The retained binary probit intercept draws.
+    fn intercept_draws<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
+        PyArray1::from_vec(py, self.inner.intercept_draws().to_vec())
+    }
+
+    /// Retained baseline probabilities Phi(beta_0).
+    fn baseline_probability_draws<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
+        PyArray1::from_vec(py, self.inner.baseline_probability_draws())
+    }
+
+    /// Posterior mean of the binary probit intercept, when applicable.
+    fn mean_intercept(&self) -> Option<f64> {
+        self.inner.mean_intercept()
+    }
+
+    /// Central credible interval for the binary probit intercept.
+    fn intercept_credible_interval<'py>(
+        &self,
+        py: Python<'py>,
+        level: f64,
+    ) -> PyResult<Option<Bound<'py, PyArray1<f64>>>> {
+        self.inner
+            .intercept_credible_interval(level)
+            .map(|interval| {
+                interval
+                    .map(|interval| PyArray1::from_vec(py, vec![interval.lower, interval.upper]))
+            })
+            .map_err(core_error)
+    }
+
     /// Mean cells per mean tessellation, per kept draw.
     fn cell_counts<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
         PyArray1::from_vec(py, self.inner.cell_counts())

@@ -180,6 +180,14 @@ impl OutcomeModel for Outcome {
         each_outcome!(self, outcome => outcome.working_response(total, precision, y, rng))
     }
 
+    fn after_working_response(&mut self, total: &[f64], y: &mut [f64], rng: &mut Rng) {
+        each_outcome!(self, outcome => outcome.after_working_response(total, y, rng))
+    }
+
+    fn prior_only(&mut self, rng: &mut Rng) {
+        each_outcome!(self, outcome => outcome.prior_only(rng))
+    }
+
     fn weights(&self) -> Option<&[f64]> {
         each_outcome!(self, outcome => outcome.weights())
     }
@@ -588,12 +596,9 @@ impl Sampler {
             ));
         }
         #[cfg(feature = "experimental")]
-        let needs_offset = matches!(
-            config.outcome,
-            OutcomeConfig::Probit(_) | OutcomeConfig::Ordinal(_)
-        );
+        let needs_offset = matches!(&config.outcome, OutcomeConfig::Ordinal(_));
         #[cfg(not(feature = "experimental"))]
-        let needs_offset = matches!(config.outcome, OutcomeConfig::Probit(_));
+        let needs_offset = false;
         if needs_offset && config.offset().is_none() {
             return Err(crate::error::invalid(
                 "offset",
@@ -829,8 +834,14 @@ impl Sampler {
             #[cfg(not(feature = "experimental"))]
             OutcomeConfig::Gated(gated) => gated.unreachable(),
             OutcomeConfig::Probit(_) => {
-                let mut outcome = ProbitOutcome::new(config.offset(), mean_y);
-                config.set_offset(outcome.offset());
+                let OutcomeConfig::Probit(params) = &config.outcome else {
+                    unreachable!()
+                };
+                let mut outcome = ProbitOutcome::new(
+                    params.estimate_intercept,
+                    params.sigma_beta,
+                    config.offset(),
+                );
                 outcome.init(&y_scaled);
                 Outcome::Probit(outcome)
             }
@@ -1066,6 +1077,9 @@ impl Sampler {
     /// the known-answer tests disables.
     fn update_noise(&mut self, structural: bool) {
         let prior_only = self.config.general_params.prior_only;
+        if prior_only {
+            self.outcome.prior_only(&mut self.rng);
+        }
         // The variance ensemble carries the scale: its update, on the
         // residuals e = y - F, replaces the global sigma^2 draw
         // (H-AddiVortes has no global sigma^2).
@@ -1084,6 +1098,8 @@ impl Sampler {
                     &mut self.y,
                     &mut self.rng,
                 );
+                self.outcome
+                    .after_working_response(self.mean.total(), &mut self.y, &mut self.rng);
             }
             let residuals: Vec<f64> = self
                 .y
@@ -1130,6 +1146,11 @@ impl Sampler {
                     self.outcome.working_response(
                         self.mean.total(),
                         &self.precision,
+                        &mut self.y,
+                        &mut self.rng,
+                    );
+                    self.outcome.after_working_response(
+                        self.mean.total(),
                         &mut self.y,
                         &mut self.rng,
                     );
@@ -1181,6 +1202,8 @@ impl Sampler {
                     &mut self.y,
                     &mut self.rng,
                 );
+                self.outcome
+                    .after_working_response(self.mean.total(), &mut self.y, &mut self.rng);
             }
             Sigma2Mode::Absent => {}
         }
@@ -1242,6 +1265,8 @@ impl Sampler {
             df,
             inclusion,
         );
+        self.kept
+            .push_intercept(self.outcome.as_probit().map(ProbitOutcome::intercept));
         self.accumulate_fit();
     }
 
@@ -1592,7 +1617,9 @@ impl Sampler {
         if let Some(outcome) = self.outcome.as_ordinal() {
             return outcome.offset();
         }
-        self.outcome.as_probit().map_or(0.0, ProbitOutcome::offset)
+        self.outcome
+            .as_probit()
+            .map_or(0.0, ProbitOutcome::intercept)
     }
 
     /// The fitted model from the kept draws, with the in-sample RMSE of
@@ -1645,6 +1672,11 @@ impl Sampler {
         let mut mean_prediction = vec![0.0; n];
         let geometry = self.mean.geometry();
         for (d, draw) in self.kept.tessellations().iter().enumerate() {
+            let intercept = if probit {
+                self.kept.intercept().get(d).copied().unwrap_or(offset)
+            } else {
+                offset
+            };
             #[cfg(feature = "experimental")]
             let free_cutpoints: &[f64] = if ordinal {
                 self.kept.cutpoints().get(d).map_or(&[], Vec::as_slice)
@@ -1665,7 +1697,7 @@ impl Sampler {
                             .map(|&g| maths::normal_cdf(latent - g))
                             .sum::<f64>()
                 } else if probit {
-                    maths::normal_cdf(f + offset)
+                    maths::normal_cdf(f + intercept)
                 } else {
                     f
                 };
@@ -1875,19 +1907,22 @@ mod tests {
             Sampler::new(&config, &x, &bad, 1).unwrap_err(),
             Error::InvalidLabel { row: 3 }
         );
-        assert!(Sampler::pinned_prior(&config, &x, &labels, 1.0, 1).is_err());
+        assert!(Sampler::pinned_prior(&config, &x, &labels, 1.0, 1).is_ok());
         assert!(
             Sampler::pinned_prior(&config.clone().with_offset(0.0), &x, &labels, 1.0, 1).is_ok()
         );
 
         let mut sampler = Sampler::new(&config, &x, &labels, 1).unwrap();
-        let share = labels.iter().sum::<f64>() / 30.0;
-        let offset = sampler.config().offset().unwrap();
-        assert!((maths::normal_cdf(offset) - share).abs() < 1e-9);
+        let stabilised_share = (labels.iter().sum::<f64>() + 0.5) / 31.0;
+        let initial_intercept = sampler.offset();
+        assert!((maths::normal_cdf(initial_intercept) - stabilised_share).abs() < 1e-9);
         // The response is unscaled and f starts at 0, so the fitted values
-        // start at the offset.
+        // start at the initial intercept.
         assert_eq!(sampler.scaler().y_range(), 1.0);
-        assert!(sampler.fitted_values().iter().all(|&v| v == offset));
+        assert!(sampler
+            .fitted_values()
+            .iter()
+            .all(|&v| v == initial_intercept));
         assert_eq!(sampler.sigma_sq(), 1.0);
         assert_eq!(sampler.noise_variances(), vec![1.0; 30]);
         assert!(sampler.variance_tessellations().is_empty());
@@ -1899,8 +1934,9 @@ mod tests {
             sampler.step();
         }
         // The latent response has the sign of its label.
+        let current_intercept = sampler.offset();
         for (z, &label) in sampler.y.iter().zip(&labels) {
-            assert_eq!((z + offset > 0.0), label == 1.0);
+            assert_eq!((z + current_intercept > 0.0), label == 1.0);
         }
         assert_eq!(
             sampler.set_response(&vec![2.0; 30]).unwrap_err(),

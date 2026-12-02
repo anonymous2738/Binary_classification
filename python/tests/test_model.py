@@ -86,11 +86,27 @@ def test_probit_predicts_probabilities(probit_fixture):
 
     probabilities = fitted.predict(x)
     assert np.all((probabilities >= 0.0) & (probabilities <= 1.0))
+    intercept = fitted.intercept_draws
+    assert intercept.shape == (20,)
+    assert fitted.baseline_probability_draws.shape == (20,)
+    assert fitted.mean_intercept == pytest.approx(intercept.mean())
+    np.testing.assert_allclose(
+        probabilities, fitted.predict_draws(x).mean(axis=0)
+    )
     assert fitted.sigma().shape == (0,)
     with pytest.raises(ThiessenError, match="probit"):
         fitted.predict_variance(x)
     with pytest.raises(ThiessenError, match="probit"):
         fitted.prediction_interval(x)
+
+
+def test_fixed_zero_intercept_has_constant_draws(probit_fixture):
+    x, y = probit_fixture
+    fitted = Model(
+        outcome=probit(estimate_intercept=False), **SMALL
+    ).fit(x, y, random_state=1, n_chains=1)
+
+    np.testing.assert_array_equal(fitted.intercept_draws, np.zeros(20))
 
 
 def test_heteroscedastic_variance_varies_by_row(gaussian_fixture):

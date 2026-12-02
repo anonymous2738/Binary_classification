@@ -31,12 +31,18 @@ gaussian_outcome <- function(nu = 6, q = 0.85) {
 
 #' The binary probit outcome family
 #'
-#' P(y = 1 | x) = Phi(c + f(x)) with the Albert and Chib (1993) latent
-#' augmentation. The latent scale is fixed at 1 for identification, so a
-#' variance ensemble is not available under this family.
+#' P(y = 1 | x) = Phi(beta_0 + f(x)) with the Albert and Chib (1993)
+#' latent augmentation. By default beta_0 is sampled with prior
+#' N(0, sigma_beta^2); the latent scale is fixed at 1.
 #'
-#' @param offset The offset c. `NULL`, the default, resolves to
-#'   Phi^-1(ybar) at fit, the BART `binaryOffset` default.
+#' @param estimate_intercept Whether to estimate beta_0. Default `TRUE`.
+#'   When `FALSE`, beta_0 is fixed at `offset`, or zero if `offset` is
+#'   `NULL`.
+#' @param sigma_beta Standard deviation of the N(0, sigma_beta^2) prior.
+#'   Default 1.
+#' @param offset A fixed beta_0 used when `estimate_intercept = FALSE`.
+#'   Supplying `offset` with the default `estimate_intercept` selects the
+#'   fixed-intercept mode for compatibility.
 #'
 #' @return An object of class `c("thiessen_probit", "thiessen_outcome")`.
 #'
@@ -44,9 +50,26 @@ gaussian_outcome <- function(nu = 6, q = 0.85) {
 #' @examples
 #' probit_outcome()
 #' @export
-probit_outcome <- function(offset = NULL) {
+probit_outcome <- function(offset = NULL, estimate_intercept = TRUE,
+                           sigma_beta = 1) {
+  estimate_intercept_missing <- missing(estimate_intercept)
+  check_flag(estimate_intercept)
+  check_number(sigma_beta)
+  if (!is.finite(sigma_beta) || sigma_beta <= 0) {
+    thiessen_abort("`sigma_beta` must be positive.")
+  }
   check_number(offset, allow_null = TRUE)
-  new_outcome("probit", list(offset = offset))
+  if (!is.null(offset) && estimate_intercept_missing) {
+    estimate_intercept <- FALSE
+  }
+  new_outcome(
+    "probit",
+    list(
+      offset = offset,
+      estimate_intercept = if (estimate_intercept) NULL else FALSE,
+      sigma_beta = if (sigma_beta == 1) NULL else sigma_beta
+    )
+  )
 }
 
 #' Outcome families behind the core's experimental feature
@@ -332,9 +355,14 @@ tagged_group <- function(x) {
 
 #' @export
 format.thiessen_outcome <- function(x, ...) {
+  fields <- compact(unclass(x))
+  if (identical(attr(x, "kind"), "probit") && !is.null(fields$offset) &&
+      identical(fields$estimate_intercept, FALSE)) {
+    fields$estimate_intercept <- NULL
+  }
   # The constructor's name, not the core's: `kind` is the serialised form.
   constructor_call(
-    paste0(attr(x, "kind"), "_outcome"), compact(unclass(x))
+    paste0(attr(x, "kind"), "_outcome"), fields
   )
 }
 

@@ -78,14 +78,17 @@ is fixed.
 
 ### Probit
 
-    y_i in {0, 1},   P(y_i = 1 | x_i) = Phi(c + f(x_i))
+    y_i in {0, 1},   P(y_i = 1 | x_i) = Phi(beta_0 + f(x_i))
 
 The latent variance is fixed at 1, since the model does not identify
-it; the offset c defaults to Phi^-1(ybar). The sampler is the data
-augmentation of Albert and Chib (1993): a latent z_i ~ N(c + f(x_i),
-1), truncated to the side of zero its label demands, is drawn before
-each sweep, and the ensemble is updated as in the Gaussian model with
-z - c as the response and unit variance.
+it. By default beta_0 is estimated under N(0, sigma_beta^2), with
+sigma_beta = 1; its initial value uses a stabilised training prevalence.
+The sampler is the data augmentation of Albert and Chib (1993): a latent
+z_i ~ N(beta_0 + f(x_i), 1), truncated to the side of zero its label
+demands, is drawn before each sweep, then beta_0 is sampled from its
+Gaussian full conditional and the ensemble is updated with
+z - beta_0 as the response. Set `estimate_intercept = FALSE` to fix
+beta_0 at zero or at the supplied `offset`.
 
 ### Heteroscedastic
 

@@ -34,10 +34,16 @@ print("posterior mean sigma:", round(float(fitted.sigma().mean()), 4))
 
 ## Probit
 
-P(y = 1 | x) = Phi(c + f(x)), with the Albert and Chib (1993) latent
-augmentation and unit latent variance. The offset c defaults to Phi^-1(ybar),
-the BART `binaryOffset` default, and is resolved at fit. `predict` gives the
-posterior mean probability; `predict_latent` gives c + f(x).
+P(y = 1 | x) = Phi(beta_0 + f(x)), with the Albert and Chib (1993) latent
+augmentation and unit latent variance. By default beta_0 is sampled from
+N(0, sigma_beta^2), with `sigma_beta=1`; its initial value is
+Phi^-1((sum(y) + 0.5) / (n + 1)). The prevalence is used only to initialise
+the chain, not as the prior mean. `probit(estimate_intercept=False)` fixes
+beta_0 at zero; a supplied `offset` fixes it at that value for compatibility.
+`predict` averages per-draw probabilities, while `predict_latent` gives the
+per-draw beta_0 + f(x). `intercept_draws` and `baseline_probability_draws`
+expose beta_0 and Phi(beta_0); the latter is the probability at zero ensemble
+contribution, not the marginal class prevalence.
 
 ```python exec="on" source="above" result="text"
 import numpy as np

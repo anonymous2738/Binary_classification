@@ -74,17 +74,40 @@ class Gaussian(Outcome):
 class Probit(Outcome):
     """The binary probit outcome, returned by `probit`.
 
-    Parameters
-    ----------
-    offset : float, optional
-        The offset c in P(y = 1 | x) = Phi(c + f(x)). `None` resolves to
-        Phi^-1(ybar) at fit, the BART ``binaryOffset`` default.
+    P(y = 1 | x) = Phi(beta_0 + f(x)). By default beta_0 is sampled with
+    a N(0, sigma_beta^2) prior; a supplied offset selects a fixed
+    intercept for compatibility with the fixed-offset model.
     """
 
     _tag = "probit"
 
-    def __init__(self, offset: float | None = None) -> None:
+    def __init__(
+        self,
+        offset: float | None = None,
+        estimate_intercept: bool = True,
+        sigma_beta: float = 1.0,
+    ) -> None:
         self.offset = offset
+        self.estimate_intercept = False if offset is not None else estimate_intercept
+        self.sigma_beta = sigma_beta
+
+    def _core(self) -> dict[str, Any]:
+        fields: dict[str, Any] = {}
+        if self.offset is not None:
+            fields["offset"] = self.offset
+        if self.estimate_intercept is not True and self.offset is None:
+            fields["estimate_intercept"] = self.estimate_intercept
+        if self.sigma_beta != 1.0:
+            fields["sigma_beta"] = self.sigma_beta
+        return {self._tag: fields}
+
+    def __repr__(self) -> str:
+        if self.offset is not None:
+            fields = [f"offset={self.offset!r}"]
+            if self.sigma_beta != 1.0:
+                fields.append(f"sigma_beta={self.sigma_beta!r}")
+            return f"probit({', '.join(fields)})"
+        return super().__repr__()
 
 
 class Tobit(Outcome):
@@ -259,18 +282,27 @@ def gaussian(nu: float = 6.0, q: float = 0.85) -> Gaussian:
     return Gaussian(nu=nu, q=q)
 
 
-def probit(offset: float | None = None) -> Probit:
+def probit(
+    offset: float | None = None,
+    estimate_intercept: bool = True,
+    sigma_beta: float = 1.0,
+) -> Probit:
     """Return the binary probit outcome family.
 
-    P(y = 1 | x) = Phi(c + f(x)) with Albert and Chib (1993) augmentation.
-    The latent scale is fixed at 1 for identification, so a variance
-    ensemble is not available under this family.
+    P(y = 1 | x) = Phi(beta_0 + f(x)) with Albert and Chib (1993)
+    augmentation. By default beta_0 is sampled from its Gaussian
+    conditional with prior N(0, sigma_beta^2). The latent scale is fixed
+    at 1, so a variance ensemble is not available under this family.
 
     Parameters
     ----------
     offset : float, optional
-        The offset c. `None` resolves to Phi^-1(ybar) at fit, the BART
-        ``binaryOffset`` default.
+        A fixed intercept. Supplying it disables intercept estimation.
+    estimate_intercept : bool, default=True
+        Whether to estimate the intercept. If false and offset is omitted,
+        beta_0 is fixed at zero.
+    sigma_beta : float, default=1.0
+        Prior standard deviation of the estimated intercept.
 
     Returns
     -------
@@ -283,7 +315,11 @@ def probit(offset: float | None = None) -> Probit:
     >>> probit()
     probit()
     """
-    return Probit(offset=offset)
+    return Probit(
+        offset=offset,
+        estimate_intercept=estimate_intercept,
+        sigma_beta=sigma_beta,
+    )
 
 
 def tobit(

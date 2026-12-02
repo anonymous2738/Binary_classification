@@ -1,5 +1,5 @@
 //! The ordinal model at the fit boundary: draw-for-draw agreement with
-//! the probit model at two categories, the cutpoint draws, the
+//! a fixed-offset probit model at two categories, the cutpoint draws, the
 //! prediction semantics and persistence.
 
 #![cfg(feature = "experimental")]
@@ -30,13 +30,17 @@ fn ordinal_fixture() -> (Config, thiessen::Data, Vec<f64>) {
 #[test]
 fn two_category_data_reproduces_the_probit_chain() {
     let (probit_config, x, labels) = probit_fixture();
-    let probit = fit(&probit_config, &x, &labels, SEED).unwrap();
     let config = Config::new()
         .with_m(15)
         .with_burn_in(50)
         .with_draws(60)
         .with_outcome(Outcome::ordinal(2));
     let ordinal = fit(&config, &x, &labels, SEED).unwrap();
+    let fixed_offset = ordinal.config().offset().unwrap();
+    let probit_config = probit_config
+        .with_estimate_intercept(false)
+        .with_offset(fixed_offset);
+    let probit = fit(&probit_config, &x, &labels, SEED).unwrap();
     assert_eq!(ordinal.model_name(), "ordinal");
     assert!(ordinal.cutpoint_draws().is_empty());
     assert_eq!(

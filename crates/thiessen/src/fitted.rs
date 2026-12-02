@@ -39,6 +39,8 @@ pub struct Posterior {
     inclusion_weights: Vec<Vec<f64>>,
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     concentration: Vec<f64>,
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    intercept: Vec<f64>,
 }
 
 impl Posterior {
@@ -51,6 +53,7 @@ impl Posterior {
             dfs: Vec::new(),
             inclusion_weights: Vec::new(),
             concentration: Vec::new(),
+            intercept: Vec::new(),
         }
     }
 
@@ -120,6 +123,16 @@ impl Posterior {
         &self.concentration
     }
 
+    /// The binary probit intercept per kept draw; empty outside probit
+    /// models and for fitted models saved before intercept sampling.
+    pub fn intercept(&self) -> &[f64] {
+        &self.intercept
+    }
+
+    pub(crate) fn push_intercept(&mut self, intercept: Option<f64>) {
+        self.intercept.extend(intercept);
+    }
+
     pub(crate) fn extend(&mut self, other: &Self) {
         self.sigma_sq.extend_from_slice(&other.sigma_sq);
         self.tessellations.extend_from_slice(&other.tessellations);
@@ -130,6 +143,7 @@ impl Posterior {
         self.inclusion_weights
             .extend_from_slice(&other.inclusion_weights);
         self.concentration.extend_from_slice(&other.concentration);
+        self.intercept.extend_from_slice(&other.intercept);
     }
 }
 
@@ -147,6 +161,8 @@ struct PosteriorParts {
     inclusion_weights: Vec<Vec<f64>>,
     #[serde(default)]
     concentration: Vec<f64>,
+    #[serde(default)]
+    intercept: Vec<f64>,
 }
 
 impl TryFrom<PosteriorParts> for Posterior {
@@ -164,6 +180,7 @@ impl TryFrom<PosteriorParts> for Posterior {
             dfs,
             inclusion_weights,
             concentration,
+            intercept,
         } = parts;
         let tessellations = tessellation_draws(tessellations)?;
         let variance_tessellations = tessellation_draws(variance_tessellations)?;
@@ -261,6 +278,12 @@ impl TryFrom<PosteriorParts> for Posterior {
         {
             return Err(bad("concentration draws must be finite and positive"));
         }
+        if !(intercept.is_empty() || intercept.len() == n_draws) {
+            return Err(bad("intercept draws must be absent or one per draw"));
+        }
+        if intercept.iter().any(|value| !value.is_finite()) {
+            return Err(bad("intercept draws must be finite"));
+        }
         Ok(Self {
             sigma_sq,
             tessellations,
@@ -269,6 +292,7 @@ impl TryFrom<PosteriorParts> for Posterior {
             dfs,
             inclusion_weights,
             concentration,
+            intercept,
         })
     }
 }
@@ -330,16 +354,24 @@ impl TryFrom<FittedParts> for Fitted {
             reason: reason.into(),
         };
         let FittedParts {
-            config,
+            mut config,
             scaler,
             posterior,
             warnings,
             in_sample_rmse,
             categories,
         } = parts;
-        config.validate()?;
         let scaler = Scaler::try_from(scaler)?;
         let posterior = Posterior::try_from(posterior)?;
+        if let Outcome::Probit(params) = &mut config.outcome {
+            if params.estimate_intercept
+                && params.offset.is_some()
+                && posterior.intercept().is_empty()
+            {
+                params.estimate_intercept = false;
+            }
+        }
+        config.validate()?;
         let p = scaler.n_cols();
         // A save from before categorical levels were stored carries none.
         let categories = if categories.is_empty() {
@@ -465,9 +497,27 @@ impl TryFrom<FittedParts> for Fitted {
             ));
         }
         if matches!(config.outcome, Outcome::Probit(_)) {
-            match config.offset() {
-                Some(c) if c.is_finite() => {}
-                _ => return Err(bad("a probit fit carries a finite offset")),
+            let Outcome::Probit(params) = &config.outcome else {
+                unreachable!()
+            };
+            if params.estimate_intercept && params.offset.is_some() {
+                return Err(bad("an estimated-intercept probit fit has no fixed offset"));
+            }
+            if !params.estimate_intercept && params.offset.is_some_and(|offset| !offset.is_finite())
+            {
+                return Err(bad("a fixed probit offset is finite"));
+            }
+            if posterior.intercept().is_empty() && params.estimate_intercept {
+                return Err(bad("an estimated-intercept probit fit stores its draws"));
+            }
+            if posterior
+                .intercept()
+                .iter()
+                .any(|&value| !params.estimate_intercept && value != params.offset.unwrap_or(0.0))
+            {
+                return Err(bad(
+                    "fixed probit intercept draws equal their configured offset",
+                ));
             }
             if scaler.y_range() != 1.0 || scaler.y_min() != -0.5 {
                 return Err(bad("a probit fit leaves the response unscaled"));
@@ -826,18 +876,90 @@ impl Fitted {
         let offset = self.offset();
         let draws = self.posterior.tessellations();
         let mut out = vec![vec![0.0; n]; draws.len()];
+        let probit = matches!(self.config.outcome, Outcome::Probit(_));
         self.over_row_chunks(&x_scaled, &mut out, |chunk, pieces| {
             let mut keys = Vec::new();
-            for (draw, sums) in draws.iter().zip(pieces.iter_mut()) {
+            for (draw_index, (draw, sums)) in draws.iter().zip(pieces.iter_mut()).enumerate() {
                 for t in draw {
                     t.for_each_value(chunk, &geometry, &mut keys, |i, v| sums[i] += v);
                 }
+                let intercept = if probit {
+                    self.intercept_at(draw_index)
+                } else {
+                    offset
+                };
                 for sum in sums.iter_mut() {
-                    *sum = self.scaler.unscale_y(*sum) + offset;
+                    *sum = self.scaler.unscale_y(*sum) + intercept;
                 }
             }
         });
         Ok(out)
+    }
+
+    /// Retained intercept draws for a binary probit fit; empty for other
+    /// models and for older fixed-offset fits.
+    pub fn intercept_draws(&self) -> &[f64] {
+        self.posterior.intercept()
+    }
+
+    /// Posterior mean of the probit intercept, or `None` outside probit.
+    pub fn mean_intercept(&self) -> Option<f64> {
+        if !matches!(self.config.outcome, Outcome::Probit(_)) {
+            return None;
+        }
+        let draws = self.posterior.intercept();
+        Some(if draws.is_empty() {
+            self.offset()
+        } else {
+            draws.iter().sum::<f64>() / draws.len() as f64
+        })
+    }
+
+    /// Central posterior credible interval for the intercept, or `None`
+    /// outside probit.
+    pub fn intercept_credible_interval(&self, level: f64) -> Result<Option<Interval>> {
+        check_probability(level)?;
+        if !matches!(self.config.outcome, Outcome::Probit(_)) {
+            return Ok(None);
+        }
+        let draws = self.intercept_series();
+        Ok(Some(
+            credible_from_draws(
+                &draws.iter().map(|&value| vec![value]).collect::<Vec<_>>(),
+                1,
+                level,
+                1,
+            )[0],
+        ))
+    }
+
+    /// Retained baseline probabilities Phi(beta_0), the probabilities
+    /// when the ensemble contribution is zero; these are not marginal
+    /// class prevalences.
+    pub fn baseline_probability_draws(&self) -> Vec<f64> {
+        self.intercept_series()
+            .iter()
+            .map(|&intercept| maths::normal_cdf(intercept))
+            .collect()
+    }
+
+    fn intercept_series(&self) -> Vec<f64> {
+        if !matches!(self.config.outcome, Outcome::Probit(_)) {
+            return Vec::new();
+        }
+        if self.posterior.intercept().is_empty() {
+            vec![self.offset(); self.posterior.n_draws()]
+        } else {
+            self.posterior.intercept().to_vec()
+        }
+    }
+
+    fn intercept_at(&self, draw: usize) -> f64 {
+        self.posterior
+            .intercept()
+            .get(draw)
+            .copied()
+            .unwrap_or_else(|| self.offset())
     }
 
     /// The column structure of the fit, from the configuration and the
@@ -1584,7 +1706,7 @@ impl Fitted {
             .collect()
     }
 
-    /// The probit offset c; 0 under the other models.
+    /// The configured fixed probit intercept, or zero under other models.
     fn offset(&self) -> f64 {
         self.config.offset().unwrap_or(0.0)
     }
@@ -1927,8 +2049,8 @@ mod tests {
         for (l, d) in latent.iter().flatten().zip(draws.iter().flatten()) {
             assert!((maths::normal_cdf(*l) - d).abs() < 1e-15);
         }
-        let offset = model.config().offset().unwrap();
-        assert!(offset.is_finite());
+        assert_eq!(model.intercept_draws().len(), 30);
+        assert!(model.mean_intercept().unwrap().is_finite());
         assert!(model.sigma().is_empty());
         assert!(matches!(
             model.predict_variance(&x),
@@ -2026,15 +2148,19 @@ mod tests {
         let (probit, _, _) = fitted_probit();
         let (hetero, _, _) = fitted_heteroscedastic();
         let json = |m: &Fitted| serde_json::to_string(m).unwrap();
-        // A Gaussian payload relabelled probit: sigma draws present, no offset.
+        // A Gaussian payload relabelled probit: sigma draws present.
         let gaussian_outcome = r#""outcome":{"gaussian":{"nu":6.0,"q":0.85}}"#;
-        let relabelled =
-            json(&gaussian).replace(gaussian_outcome, r#""outcome":{"probit":{"offset":0.0}}"#);
+        let relabelled = json(&gaussian).replace(
+            gaussian_outcome,
+            r#""outcome":{"probit":{"estimate_intercept":false}}"#,
+        );
         assert_ne!(relabelled, json(&gaussian));
         assert!(serde_json::from_str::<Fitted>(&relabelled).is_err());
         // A probit payload relabelled Gaussian: no sigma draws.
-        let offset = probit.config().offset().unwrap();
-        let probit_outcome = format!(r#""outcome":{{"probit":{{"offset":{offset:?}}}}}"#);
+        let probit_outcome = format!(
+            r#""outcome":{}"#,
+            serde_json::to_string(&probit.config().outcome).unwrap()
+        );
         let relabelled = json(&probit).replace(&probit_outcome, gaussian_outcome);
         assert_ne!(relabelled, json(&probit));
         assert!(serde_json::from_str::<Fitted>(&relabelled).is_err());

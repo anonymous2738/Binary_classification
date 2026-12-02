@@ -26,6 +26,8 @@ in `general_params()`. The one R shortcut,
 | `outcome.gaussian.nu` | `gaussian(nu=)` in `outcome=` | `gaussian_outcome(nu = )` in `outcome = ` |
 | `outcome.gaussian.q` | `gaussian(q=)` in `outcome=` | `gaussian_outcome(q = )` in `outcome = ` |
 | `outcome.probit.offset` | `probit(offset=)` in `outcome=` | `probit_outcome(offset = )` in `outcome = ` |
+| `outcome.probit.estimate_intercept` | `probit(estimate_intercept=)` in `outcome=` | `probit_outcome(estimate_intercept = )` in `outcome = ` |
+| `outcome.probit.sigma_beta` | `probit(sigma_beta=)` in `outcome=` | `probit_outcome(sigma_beta = )` in `outcome = ` |
 | `mean_params.tessellations` | `TermParams(tessellations=)` in `mean_params=` | `term_params(tessellations = )` in `mean_params = ` |
 | `mean_params.k` | `TermParams(k=)` in `mean_params=` | `term_params(k = )` in `mean_params = ` |
 | `mean_params.lambda_c` | `TermParams(lambda_c=)` in `mean_params=` | `term_params(lambda_c = )` in `mean_params = ` |

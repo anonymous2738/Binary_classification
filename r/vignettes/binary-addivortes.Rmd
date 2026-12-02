@@ -27,13 +27,19 @@ probability is a nonlinear function of the covariates.
 
 ## Likelihood
 
-    y_i in {0, 1},   P(y_i = 1 | x_i) = Phi(c + f(x_i))
+    y_i in {0, 1},   P(y_i = 1 | x_i) = Phi(beta_0 + f(x_i))
 
-with Phi the standard normal distribution function, c an offset and f
-the sum of tessellations. The sampler draws a latent
-z_i ~ N(c + f(x_i), 1), truncated to the side its label demands, before
-each sweep, and updates the ensemble as in the Gaussian model with
-z - c as the response and unit variance.
+with Phi the standard normal distribution function and f the sum of
+tessellations. By default beta_0 is estimated with the prior
+N(0, sigma_beta^2), where `sigma_beta = 1`. Its initial value uses the
+stabilised training prevalence, but this prevalence is not its prior
+mean. Set `estimate_intercept = FALSE` to fix beta_0 at zero, or supply
+`offset` to fix it at that value.
+
+The sampler draws z_i ~ N(beta_0 + f(x_i), 1), truncated to the side
+its label demands, then samples beta_0 from its Gaussian full
+conditional. The ensemble is updated as in the Gaussian model with
+z - beta_0 as the response and unit variance.
 
 ## Priors
 
@@ -50,9 +56,14 @@ and resolves to Phi^-1(ybar) at fit, the BART `binaryOffset` default.
 
 ## Posterior
 
-`predict()` gives the posterior mean probability of the second level;
+`predict()` averages the iteration-specific probabilities
+Phi(beta_0 + f(x)) to give the posterior mean probability of the second level;
 `interval = "credible"` an interval on the probability scale;
-`type = "latent"` the per-draw latent mean c + f(x). `log_lik()` is the
+`type = "latent"` the per-draw latent mean beta_0 + f(x). The retained
+intercepts and `Phi(beta_0)` draws are available as `beta0` and
+`baseline_probability` in `posterior::as_draws_df(fit)`;
+the latter is the probability at zero ensemble contribution, not the
+marginal class prevalence. `log_lik()` is the
 Bernoulli log-likelihood, `posterior_predict()` draws labels, and
 `fit$in_sample_rmse` is the root Brier score. `sigma()` is 1, a variance
 ensemble is not available, and `predict(interval = "prediction")`

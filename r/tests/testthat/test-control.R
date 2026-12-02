@@ -114,6 +114,21 @@ test_that("the outcome constructors print as their calls", {
   )
 })
 
+test_that("the probit constructor exposes an estimated intercept prior", {
+  expect_error(probit_outcome(sigma_beta = 0), class = "thiessen_error")
+  expect_error(probit_outcome(sigma_beta = Inf), class = "thiessen_error")
+  control <- thiessen_control(
+    outcome = probit_outcome(sigma_beta = 1.5)
+  )
+  outcome <- jsonlite::fromJSON(
+    config_json(control), simplifyVector = FALSE
+  )$outcome$probit
+
+  expect_identical(outcome$sigma_beta, 1.5)
+  expect_null(outcome$estimate_intercept)
+  expect_identical(probit_outcome(offset = 0.5)$estimate_intercept, FALSE)
+})
+
 test_that("the parameter groups print as their calls", {
   expect_identical(
     format(term_params(tessellations = 40)),

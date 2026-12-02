@@ -323,13 +323,56 @@ impl Default for GaussianParams {
 
 /// The probit outcome's parameters.
 #[non_exhaustive]
-#[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct ProbitParams {
-    /// The offset c in P(y = 1 | x) = Phi(c + f(x)). `None` resolves to
-    /// Phi^-1(ybar) at fit (the BART package's `binaryOffset`); the
-    /// resolved value is stored on the fitted model. Default `None`.
+    /// A fixed intercept in P(y = 1 | x) = Phi(c + f(x)). Used only when
+    /// `estimate_intercept` is false; `None` then means zero. Default
+    /// `None`.
     pub offset: Option<f64>,
+    /// Sample a Gaussian intercept instead of using a fixed offset.
+    /// Default `true`.
+    pub estimate_intercept: bool,
+    /// Standard deviation of the N(0, sigma_beta^2) intercept prior.
+    /// Default 1.
+    pub sigma_beta: f64,
+}
+
+impl<'de> serde::Deserialize<'de> for ProbitParams {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Fields {
+            offset: Option<f64>,
+            estimate_intercept: Option<bool>,
+            #[serde(default = "default_sigma_beta")]
+            sigma_beta: f64,
+        }
+
+        let fields = <Fields as serde::Deserialize>::deserialize(deserializer)?;
+        Ok(Self {
+            offset: fields.offset,
+            estimate_intercept: fields.estimate_intercept.unwrap_or(fields.offset.is_none()),
+            sigma_beta: fields.sigma_beta,
+        })
+    }
+}
+
+fn default_sigma_beta() -> f64 {
+    1.0
+}
+
+impl Default for ProbitParams {
+    fn default() -> Self {
+        Self {
+            offset: None,
+            estimate_intercept: true,
+            sigma_beta: 1.0,
+        }
+    }
 }
 
 /// The tobit outcome's parameters: the censoring limits and the sigma^2
@@ -1070,10 +1113,31 @@ impl Config {
     #[must_use]
     pub fn with_offset(mut self, offset: f64) -> Self {
         match &mut self.outcome {
-            Outcome::Probit(params) => params.offset = Some(offset),
+            Outcome::Probit(params) => {
+                params.offset = Some(offset);
+                params.estimate_intercept = false;
+            }
             #[cfg(feature = "experimental")]
             Outcome::Ordinal(params) => params.offset = Some(offset),
             _ => {}
+        }
+        self
+    }
+
+    /// Whether the binary probit outcome samples its intercept.
+    #[must_use]
+    pub fn with_estimate_intercept(mut self, estimate: bool) -> Self {
+        if let Outcome::Probit(params) = &mut self.outcome {
+            params.estimate_intercept = estimate;
+        }
+        self
+    }
+
+    /// Standard deviation of the binary probit intercept's Gaussian prior.
+    #[must_use]
+    pub fn with_sigma_beta(mut self, sigma_beta: f64) -> Self {
+        if let Outcome::Probit(params) = &mut self.outcome {
+            params.sigma_beta = sigma_beta;
         }
         self
     }
@@ -1247,10 +1311,9 @@ impl Config {
     }
 
     /// The resolved offset, written back at fit.
+    #[cfg(feature = "experimental")]
     pub(crate) fn set_offset(&mut self, offset: f64) {
         match &mut self.outcome {
-            Outcome::Probit(params) => params.offset = Some(offset),
-            #[cfg(feature = "experimental")]
             Outcome::Ordinal(params) => params.offset = Some(offset),
             _ => {}
         }
@@ -1456,6 +1519,18 @@ impl Config {
                     if !c.is_finite() {
                         return Err(invalid("offset", format!("must be finite, got {c}")));
                     }
+                }
+                if params.estimate_intercept && params.offset.is_some() {
+                    return Err(invalid(
+                        "offset",
+                        "cannot be set when estimate_intercept is true",
+                    ));
+                }
+                if !(params.sigma_beta.is_finite() && params.sigma_beta > 0.0) {
+                    return Err(invalid(
+                        "sigma_beta",
+                        format!("must be finite and positive, got {}", params.sigma_beta),
+                    ));
                 }
             }
             #[cfg(not(feature = "experimental"))]
@@ -1819,6 +1894,8 @@ mod tests {
         let probit = Config::new().with_outcome(Outcome::probit());
         rejects(probit.clone().with_offset(f64::NAN), "offset");
         assert!(probit.clone().with_offset(0.3).validate().is_ok());
+        rejects(probit.clone().with_sigma_beta(0.0), "sigma_beta");
+        rejects(probit.clone().with_sigma_beta(f64::INFINITY), "sigma_beta");
         // Setters for another outcome's parameters have no effect.
         assert_eq!(probit.clone().with_nu(0.0), probit);
         assert_eq!(Config::new().with_offset(0.3), Config::new());
@@ -1892,12 +1969,24 @@ mod tests {
 
     #[test]
     fn outcome_serialises_externally_tagged_in_snake_case() {
+        let default_probit: Config =
+            serde_json::from_str(r#"{"outcome": {"probit": {}}}"#).unwrap();
+        assert!(matches!(
+            &default_probit.outcome,
+            Outcome::Probit(params) if params.estimate_intercept && params.sigma_beta == 1.0
+        ));
         let probit: Config =
             serde_json::from_str(r#"{"outcome": {"probit": {"offset": 0.3}}}"#).unwrap();
         assert_eq!(probit.offset(), Some(0.3));
+        assert!(matches!(
+            &probit.outcome,
+            Outcome::Probit(params) if !params.estimate_intercept
+        ));
         let json = serde_json::to_string(&probit).unwrap();
         assert!(
-            json.contains(r#""outcome":{"probit":{"offset":0.3}}"#),
+            json.contains(
+                r#""outcome":{"probit":{"offset":0.3,"estimate_intercept":false,"sigma_beta":1.0}}"#
+            ),
             "{json}"
         );
         let gaussian = serde_json::to_string(&Config::new()).unwrap();

@@ -411,14 +411,15 @@ class AddiVortesRegressor(RegressorMixin, _BaseAddiVortes):
 class AddiVortesClassifier(ClassifierMixin, _BaseAddiVortes):
     """AddiVortes binary classification.
 
-    The probit model P(y = 1 | x) = Phi(c + f(x)) with Albert and Chib (1993)
-    augmentation. Two classes only.
+    The probit model P(y = 1 | x) = Phi(beta_0 + f(x)) with Albert and
+    Chib (1993) augmentation. By default beta_0 is estimated using a
+    Gaussian prior. Two classes only.
 
     Parameters
     ----------
     outcome : Probit, optional
         The outcome family, from `thiessen.probit`. `None` is ``probit()``,
-        whose offset resolves to Phi^-1(ybar) at fit.
+        which estimates the intercept with its default N(0, 1) prior.
     variance_params : TermParams, optional
         Not available: the probit latent scale is fixed at 1 for
         identification, so the core rejects a positive tessellation count
@@ -471,6 +472,13 @@ class AddiVortesClassifier(ClassifierMixin, _BaseAddiVortes):
         Feature names seen at fit, when the input carried them.
     random_state_ : int
         The resolved seed.
+    intercept_draws_ : ndarray of shape (n_draws,)
+        Retained posterior draws of beta_0.
+    intercept_ : float
+        Posterior mean of beta_0.
+    baseline_probability_draws_ : ndarray of shape (n_draws,)
+        Retained draws of Phi(beta_0), the probability at zero ensemble
+        contribution, not the marginal class prevalence.
 
     See Also
     --------
@@ -571,6 +579,34 @@ class AddiVortesClassifier(ClassifierMixin, _BaseAddiVortes):
         indicator = (np.asarray(labels) == self.classes_[1]).astype(np.float64)
         self._fit_core(design, indicator)
         return self
+
+    @property
+    def intercept_draws_(self) -> npt.NDArray[np.float64]:
+        """Retained posterior draws of the estimated/fixed intercept."""
+        check_is_fitted(self)
+        return np.asarray(self._fitted.intercept_draws(), dtype=np.float64)
+
+    @property
+    def intercept_(self) -> float:
+        """Posterior mean of the intercept."""
+        check_is_fitted(self)
+        return float(self._fitted.mean_intercept())
+
+    @property
+    def baseline_probability_draws_(self) -> npt.NDArray[np.float64]:
+        """Draws of Phi(beta_0), the probability at zero ensemble output."""
+        check_is_fitted(self)
+        return np.asarray(
+            self._fitted.baseline_probability_draws(), dtype=np.float64
+        )
+
+    @property
+    def intercept_interval_(self) -> npt.NDArray[np.float64]:
+        """Central 95% credible interval for the intercept."""
+        check_is_fitted(self)
+        return np.asarray(
+            self._fitted.intercept_credible_interval(0.95), dtype=np.float64
+        )
 
     def predict_proba(self, X: Any) -> npt.NDArray[np.float64]:
         """Return the posterior mean class probabilities.

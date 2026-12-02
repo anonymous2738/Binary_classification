@@ -96,6 +96,15 @@ pub(crate) trait OutcomeModel: std::fmt::Debug {
     /// where the precisions are zero.
     fn working_response(&mut self, total: &[f64], precision: &[f64], y: &mut [f64], rng: &mut Rng);
 
+    /// Adjust the refreshed working response before the ensemble update.
+    /// Latent models use this hook for conditionals sampled after the
+    /// truncated latent draw; other outcomes leave it unchanged.
+    fn after_working_response(&mut self, _total: &[f64], _y: &mut [f64], _rng: &mut Rng) {}
+
+    /// Draw outcome-specific parameters from their priors in prior-only
+    /// mode; outcomes without such parameters do nothing.
+    fn prior_only(&mut self, _rng: &mut Rng) {}
+
     /// The per-observation weights of this sweep's precisions: `None` for
     /// unit weight on every observation (the latent-normal models), one
     /// weight per observation for a scale mixture.

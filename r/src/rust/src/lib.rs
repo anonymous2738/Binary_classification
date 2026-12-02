@@ -293,7 +293,9 @@ fn core_posterior_draws(state: ExternalPtr<FittedHandle>) -> Result<List> {
         cutpoint = draw_matrix(fitted.cutpoint_draws()),
         bandwidth = draw_matrix(&fitted.bandwidth_draws()),
         inclusion_weight = draw_matrix(fitted.inclusion_weight_draws()),
-        concentration = fitted.concentration_draws().to_vec()
+        concentration = fitted.concentration_draws().to_vec(),
+        intercept = fitted.intercept_draws().to_vec(),
+        baseline_probability = fitted.baseline_probability_draws()
     ))
 }
 
