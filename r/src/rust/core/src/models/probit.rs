@@ -20,7 +20,9 @@
 //! [-3, 3] (Chipman, George and McCulloch 2010, s. 4; BART `pbart`). The
 //! response is not scaled; the covariates are scaled as in the Gaussian
 //! model. The structural priors (cells, active covariates, centres) are
-//! those of the Gaussian model.
+//! those of the Gaussian model. An optional adaptive prior replaces the
+//! fixed cell variance by tau^2 / m, with tau^2 ~ Inv-Gamma(a_tau, b_tau),
+//! updated after each mean-ensemble sweep.
 //!
 //! # Intercept
 //!
@@ -58,6 +60,7 @@
 use crate::maths;
 use crate::outcome::{OutcomeModel, RequiredData, Sigma2Mode};
 use crate::rng::{self, Rng};
+use crate::tessellation::Tessellation;
 
 /// The probit outcome behind the [`OutcomeModel`] contract.
 #[derive(Debug, Clone, PartialEq)]
@@ -67,6 +70,10 @@ pub(crate) struct ProbitOutcome {
     estimate_intercept: bool,
     sigma_beta: f64,
     fixed_offset: f64,
+    adaptive_shrinkage: bool,
+    a_tau: f64,
+    b_tau: f64,
+    tau_sq: f64,
 }
 
 impl ProbitOutcome {
@@ -80,6 +87,9 @@ impl ProbitOutcome {
         estimate_intercept: bool,
         sigma_beta: f64,
         fixed_offset: Option<f64>,
+        adaptive_shrinkage: bool,
+        a_tau: f64,
+        b_tau: f64,
     ) -> Self {
         Self {
             labels: Vec::new(),
@@ -87,6 +97,14 @@ impl ProbitOutcome {
             estimate_intercept,
             sigma_beta,
             fixed_offset: fixed_offset.unwrap_or(0.0),
+            adaptive_shrinkage,
+            a_tau,
+            b_tau,
+            tau_sq: if a_tau > 1.0 {
+                b_tau / (a_tau - 1.0)
+            } else {
+                b_tau / (a_tau + 1.0)
+            },
         }
     }
 
@@ -104,6 +122,49 @@ impl ProbitOutcome {
     pub(crate) fn set_labels(&mut self, y: &[f64]) {
         self.labels.copy_from_slice(y);
     }
+
+    /// Gibbs update of tau^2 given the current cell means; returns the
+    /// variance to use for each cell in the next ensemble sweep.
+    pub(crate) fn update_global_shrinkage(
+        &mut self,
+        tessellations: &[Tessellation],
+        rng: &mut Rng,
+    ) -> Option<f64> {
+        if !self.adaptive_shrinkage {
+            return None;
+        }
+        let m = tessellations.len();
+        // Linear-basis slopes use this same Gaussian variance.
+        let n_mu: usize = tessellations
+            .iter()
+            .map(|t| t.mus().len() + t.betas.len())
+            .sum();
+        let sum_sq: f64 = tessellations
+            .iter()
+            .flat_map(|t| t.mus().iter().chain(&t.betas))
+            .map(|mu| mu * mu)
+            .sum();
+        self.tau_sq = sample_global_variance(self.a_tau, self.b_tau, n_mu, m, sum_sq, rng);
+        Some(self.tau_sq / m as f64)
+    }
+
+    /// The tau^2 draw for a kept draw, absent when the fixed prior is used.
+    pub(crate) fn tau_sq(&self) -> Option<f64> {
+        self.adaptive_shrinkage.then_some(self.tau_sq)
+    }
+}
+
+fn sample_global_variance(
+    a_tau: f64,
+    b_tau: f64,
+    n_mu: usize,
+    m: usize,
+    sum_sq: f64,
+    rng: &mut Rng,
+) -> f64 {
+    let shape = a_tau + n_mu as f64 / 2.0;
+    let scale = b_tau + m as f64 * sum_sq / 2.0;
+    1.0 / rng::gamma(shape, 1.0 / scale, rng)
 }
 
 impl OutcomeModel for ProbitOutcome {
@@ -190,10 +251,13 @@ mod outcome_tests {
     #[test]
     fn the_probit_outcome_answers_the_contract() {
         let labels = [1.0, 0.0, 1.0];
-        let mut outcome = ProbitOutcome::new(true, 1.0, None);
+        let mut outcome = ProbitOutcome::new(true, 1.0, None, false, 2.0, 1.0);
         outcome.init(&labels);
         assert!((maths::normal_cdf(outcome.intercept()) - 2.5 / 4.0).abs() < 1e-9);
-        assert_eq!(ProbitOutcome::new(false, 1.0, Some(0.25)).intercept(), 0.25);
+        assert_eq!(
+            ProbitOutcome::new(false, 1.0, Some(0.25), false, 2.0, 1.0).intercept(),
+            0.25
+        );
         assert_eq!(outcome.labels(), &labels);
         assert_eq!(outcome.required_data(), RequiredData::Binary);
         assert_eq!(outcome.sigma2_mode(), Sigma2Mode::Fixed(1.0));
@@ -229,6 +293,22 @@ mod outcome_tests {
             / n as f64;
         assert!((observed_mean - mean).abs() < 0.015);
         assert!((observed_variance - variance).abs() < 0.015);
+    }
+
+    #[test]
+    fn adaptive_global_variance_uses_the_inverse_gamma_full_conditional() {
+        let (a_tau, b_tau, n_mu, m, sum_sq) = (2.0, 1.0, 5, 2, 1.5);
+        let shape = a_tau + n_mu as f64 / 2.0;
+        let scale = b_tau + m as f64 * sum_sq / 2.0;
+        let expected_mean = scale / (shape - 1.0);
+        let mut rng = chain_rng(912);
+        let n = 20_000;
+        let draws: Vec<f64> = (0..n)
+            .map(|_| sample_global_variance(a_tau, b_tau, n_mu, m, sum_sq, &mut rng))
+            .collect();
+        assert!(draws.iter().all(|draw| draw.is_finite() && *draw > 0.0));
+        let observed_mean = draws.iter().sum::<f64>() / n as f64;
+        assert!((observed_mean - expected_mean).abs() < 0.03);
     }
 }
 
@@ -298,7 +378,7 @@ mod tests {
             sampler.fix_mean_tessellation(
                 0,
                 Tessellation {
-                    centres,
+                    centres: centres.into(),
                     dims: vec![0],
                     mus: vec![0.0; b],
                     betas: Vec::new(),

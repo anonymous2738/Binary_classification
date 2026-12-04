@@ -614,7 +614,7 @@ mod tests {
     fn any_ctx(n: usize) -> (Data, Tessellation) {
         let rows: Vec<[f64; 1]> = (0..n.max(2)).map(|i| [i as f64]).collect();
         let t = Tessellation {
-            centres: vec![0.0],
+            centres: vec![0.0].into(),
             dims: vec![0],
             mus: vec![0.0],
             betas: Vec::new(),
@@ -1239,7 +1239,7 @@ mod tests {
         /// One cell on one dimension centred at 0.4.
         fn one_cell() -> Tessellation {
             Tessellation {
-                centres: vec![0.4],
+                centres: vec![0.4].into(),
                 dims: vec![0],
                 mus: vec![0.0],
                 betas: vec![0.0],

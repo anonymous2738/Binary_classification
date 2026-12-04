@@ -225,7 +225,8 @@ print.thiessen <- function(x, ...) {
 #'   dimensions of the fit, the sweep schedule, the in-sample root mean
 #'   squared error, the quantiles of the residuals, the quantiles of the
 #'   posterior draws of sigma where the model has one, and the convergence
-#'   diagnostics where two or more chains ran.
+#'   diagnostics where two or more chains ran. An adaptive binary probit
+#'   fit also reports the posterior mean and interval of tau^2.
 #'
 #' @examples
 #' n <- 60
@@ -243,6 +244,7 @@ summary.thiessen <- function(object, ...) {
   draws <- core_call(core_sigma(fit_state(object)))
   extras <- core_call(core_posterior_draws(fit_state(object)))
   intercept <- extras$intercept
+  tau2 <- extras$tau2
   structure(
     c(
       list(
@@ -264,6 +266,12 @@ summary.thiessen <- function(object, ...) {
           intercept_mean = mean(intercept),
           intercept_interval = quantile(intercept, c(0.025, 0.975)),
           baseline_probability_mean = mean(extras$baseline_probability)
+        )
+      },
+      if (length(tau2) > 0L) {
+        list(
+          tau2_mean = mean(tau2),
+          tau2_interval = quantile(tau2, c(0.025, 0.975))
         )
       }
     ),
@@ -301,6 +309,11 @@ print.summary.thiessen <- function(x, ...) {
       "Baseline probability at zero ensemble contribution %.4g\n",
       x$baseline_probability_mean
     ))
+  }
+  if (!is.null(x$tau2_mean)) {
+    cat("\nAdaptive global cell-mean variance (tau^2):\n")
+    cat(sprintf("Posterior mean %.4g\n", x$tau2_mean))
+    print(x$tau2_interval)
   }
   cat(sprintf("\nIn-sample RMSE %.4g\n", x$in_sample_rmse))
   cat(convergence_line(x), "\n", sep = "")

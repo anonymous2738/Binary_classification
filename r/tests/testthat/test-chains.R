@@ -167,6 +167,45 @@ test_that("a fit defaults to four chains on one thread", {
   expect_identical(fit$convergence$n_chains, 4L)
 })
 
+test_that("binary fits parallelize chains by default without changing draws", {
+  fixture <- small_fixture()
+  labels <- factor(
+    rep(c("negative", "positive"), length.out = nrow(fixture$x)),
+    levels = c("negative", "positive")
+  )
+  withr::local_options(mc.cores = NULL)
+
+  threaded <- suppressWarnings(
+    thiessen(fixture$x, labels, small_control(), seed = 5)
+  )
+  serial <- suppressWarnings(
+    thiessen(fixture$x, labels, small_control(), seed = 5, threads = 1)
+  )
+  frame <- as.data.frame(fixture$x)
+  data_frame_fit <- suppressWarnings(
+    thiessen(frame, labels, small_control(), seed = 5)
+  )
+  formula_data <- frame
+  formula_data$response <- labels
+  formula_fit <- suppressWarnings(
+    thiessen(response ~ ., data = formula_data,
+             control = small_control(), seed = 5)
+  )
+
+  expect_identical(threaded$threads, threaded$n_chains)
+  expect_identical(threaded$state$payload, serial$state$payload)
+  expect_identical(fitted(threaded), fitted(serial))
+  expect_identical(data_frame_fit$threads, data_frame_fit$n_chains)
+  expect_identical(formula_fit$threads, formula_fit$n_chains)
+
+  withr::local_options(mc.cores = 2L)
+  option_override <- suppressWarnings(
+    thiessen(fixture$x, labels, small_control(), seed = 5)
+  )
+  expect_identical(option_override$threads, 2L)
+  expect_identical(option_override$state$payload, serial$state$payload)
+})
+
 test_that("mc.cores sets the default threads and leaves the draws alone", {
   fixture <- small_fixture()
   serial <- chain_fit(seed = 5, chains = 4)

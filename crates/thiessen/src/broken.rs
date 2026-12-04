@@ -393,7 +393,7 @@ mod tests {
         use crate::tessellation::Tessellation;
         let prior = Prior::euclidean(2, 1.0, 2.0, 0.8);
         let t = |b: usize| Tessellation {
-            centres: vec![0.0; b],
+            centres: vec![0.0; b].into(),
             dims: vec![0],
             mus: vec![0.0; b],
             betas: Vec::new(),

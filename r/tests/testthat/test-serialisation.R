@@ -11,6 +11,29 @@ test_that("a fit survives a round trip through saveRDS", {
   expect_identical(thiessen_diagnostics(restored), thiessen_diagnostics(fit))
 })
 
+test_that("adaptive shrinkage draws survive a round trip through saveRDS", {
+  fixture <- small_fixture()
+  labels <- as.double(fixture$y >= stats::median(fixture$y))
+  expect_warning(
+    fit <- thiessen(
+      fixture$x, labels,
+      small_control(outcome = probit_outcome(adaptive_shrinkage = TRUE)),
+      seed = 8, chains = 2
+    ),
+    "chains may not have converged"
+  )
+  path <- tempfile(fileext = ".rds")
+  on.exit(unlink(path), add = TRUE)
+
+  saveRDS(fit, path)
+  restored <- readRDS(path)
+
+  expect_identical(
+    as.double(posterior::as_draws_df(restored)$tau2),
+    as.double(posterior::as_draws_df(fit)$tau2)
+  )
+})
+
 test_that("a fit read in a new session predicts the same values", {
   skip_on_cran()
   skip_if_not_installed("callr")

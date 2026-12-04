@@ -15,7 +15,7 @@ thiessen(x, ...)
   control = thiessen_control(),
   seed = NULL,
   chains = 4,
-  threads = getOption("mc.cores", 1L),
+  threads = NULL,
   ...
 )
 
@@ -25,7 +25,7 @@ thiessen(x, ...)
   control = thiessen_control(),
   seed = NULL,
   chains = 4,
-  threads = getOption("mc.cores", 1L),
+  threads = NULL,
   ...
 )
 
@@ -35,7 +35,7 @@ thiessen(x, ...)
   control = thiessen_control(),
   seed = NULL,
   chains = 4,
-  threads = getOption("mc.cores", 1L),
+  threads = NULL,
   ...
 )
 }
@@ -67,11 +67,10 @@ others (2021) recommend and the Stan default.}
 \item{threads}{The number of threads, a whole number. The chains are
 spread over at most this many threads, each chain on one thread with
 its own generator, so the draws do not depend on it; \code{predict()} on
-the fit splits the rows over the same number. The default reads
-\code{getOption("mc.cores", 1L)} when the fit is called, as Stan's
-interfaces do, so \code{options(mc.cores = 4)} is the one-line opt-in and
-a session that sets nothing runs on one thread, where a default fit
-is four chains long.}
+the fit splits the rows over the same number. By default, a probit fit
+requests one thread per chain and other outcomes use one thread;
+\code{options(mc.cores = n)} overrides this for any outcome. An explicit
+\code{threads} value overrides both defaults.}
 
 \item{formula}{A two-sided formula. The left side names the response and
 the right side the covariates, \code{.} for every remaining column.}
@@ -136,13 +135,11 @@ of sigma and of the mean function at up to twenty training rows
 sample size falls below 400 (Vehtari and others, 2021). A fit of one
 chain says so instead.
 
-A default fit runs four chains of 200 burn-in and 1000 draws each, on
-\code{getOption("mc.cores", 1L)} threads, so on one thread it costs four
-chains; \code{options(mc.cores = 4)} runs the chains on four cores for the
-same draws, and the fit then takes less than half the one-thread time
-(about 45 per cent at n = 200 on four cores of a 2025 laptop; pooling
-the draws and the diagnostics run on one thread), so it costs under
-two chains rather than four. On Friedman #1 with n = 200 and p = 10 the
+A default fit runs four chains of 200 burn-in and 1000 draws each.
+Unless \code{mc.cores} is set, probit fits request one thread per chain;
+other outcomes use one thread. Execution is capped by the available
+parallelism. Setting \code{options(mc.cores = 4)} explicitly runs the chains
+on up to four threads for the same draws. On Friedman #1 with n = 200 and p = 10 the
 smallest effective sample size over the monitored points is about 100
 (threshold 400) and the largest R-hat about 1.05 (threshold 1.01), so
 the default fit warns. More draws per chain, \code{general_params(draws = )},

@@ -83,7 +83,10 @@ version = "0.5"
 
 [dependencies.serde]
 version = "1.0.166"
-features = ["derive"]
+features = [
+    "derive",
+    "rc",
+]
 
 [dependencies.thiserror]
 version = "2"

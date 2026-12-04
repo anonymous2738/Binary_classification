@@ -322,7 +322,7 @@ pub(crate) fn propose(
         // cancels against the b + 1 orderings of the enlarged centre set.
         // What remains is the cell-count prior ratio.
         Move::AddCentre => {
-            out.centres
+            out.centres_mut()
                 .extend(t.dims.iter().map(|&dim| prior.coordinate(dim, rng)));
             out.mus.push(0.0);
             Proposal {
@@ -332,7 +332,7 @@ pub(crate) fn propose(
         }
         Move::RemoveCentre => {
             let removed = uniform_index(b, rng);
-            out.centres.drain(removed * d..(removed + 1) * d);
+            out.centres_mut().drain(removed * d..(removed + 1) * d);
             out.mus.remove(removed);
             Proposal {
                 delta: Delta::CentreRemoved(removed),
@@ -359,10 +359,11 @@ pub(crate) fn propose(
                 prior.log_dim_count_ratio(d + 1),
             );
             out.dims.push(incoming);
-            out.centres.clear();
+            let centres = out.centres_mut();
+            centres.clear();
             for k in 0..b {
-                out.centres.extend_from_slice(t.centre(k));
-                out.centres.push(prior.coordinate(incoming, rng));
+                centres.extend_from_slice(t.centre(k));
+                centres.push(prior.coordinate(incoming, rng));
             }
             Proposal {
                 delta: Delta::Full,
@@ -372,11 +373,12 @@ pub(crate) fn propose(
         Move::RemoveDimension => {
             let removed = uniform_index(d, rng);
             out.dims.remove(removed);
-            out.centres.clear();
+            let centres = out.centres_mut();
+            centres.clear();
             for k in 0..b {
                 for (j, &c) in t.centre(k).iter().enumerate() {
                     if j != removed {
-                        out.centres.push(c);
+                        centres.push(c);
                     }
                 }
             }
@@ -399,7 +401,7 @@ pub(crate) fn propose(
         // coordinate priors cancel the proposal densities.
         Move::Change => {
             let cell = uniform_index(b, rng);
-            for (c, &dim) in out.centres[cell * d..(cell + 1) * d]
+            for (c, &dim) in out.centres_mut()[cell * d..(cell + 1) * d]
                 .iter_mut()
                 .zip(&t.dims)
             {
@@ -433,8 +435,9 @@ pub(crate) fn propose(
                 0.0,
             );
             out.dims[removed] = incoming;
+            let centres = out.centres_mut();
             for k in 0..b {
-                out.centres[k * d + removed] = prior.coordinate(incoming, rng);
+                centres[k * d + removed] = prior.coordinate(incoming, rng);
             }
             Proposal {
                 delta: Delta::Full,
@@ -529,7 +532,7 @@ mod tests {
     fn tess(b: usize, dims: Vec<usize>) -> Tessellation {
         let d = dims.len();
         Tessellation {
-            centres: vec![0.0; b * d],
+            centres: vec![0.0; b * d].into(),
             dims,
             mus: vec![0.0; b],
             betas: Vec::new(),

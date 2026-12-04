@@ -21,7 +21,8 @@ An object of class \code{"summary.thiessen"}: a list of the model, the
 dimensions of the fit, the sweep schedule, the in-sample root mean
 squared error, the quantiles of the residuals, the quantiles of the
 posterior draws of sigma where the model has one, and the convergence
-diagnostics where two or more chains ran.
+diagnostics where two or more chains ran. An adaptive binary probit
+fit also reports the posterior mean and interval of tau^2.
 
 \code{x}, invisibly.
 }

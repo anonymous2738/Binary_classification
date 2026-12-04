@@ -4,7 +4,14 @@
 \alias{probit_outcome}
 \title{The binary probit outcome family}
 \usage{
-probit_outcome(offset = NULL, estimate_intercept = TRUE, sigma_beta = 1)
+probit_outcome(
+  offset = NULL,
+  estimate_intercept = TRUE,
+  sigma_beta = 1,
+  adaptive_shrinkage = FALSE,
+  a_tau = 2,
+  b_tau = 1
+)
 }
 \arguments{
 \item{offset}{A fixed beta_0 used when \code{estimate_intercept = FALSE}.
@@ -17,6 +24,16 @@ When \code{FALSE}, beta_0 is fixed at \code{offset}, or zero if \code{offset} is
 
 \item{sigma_beta}{Standard deviation of the N(0, sigma_beta^2) prior.
 Default 1.}
+
+\item{adaptive_shrinkage}{Whether to use a mean-zero normal prior for
+each cell mean with variance \code{tau\^{}2 / m}, while learning one shared
+\code{tau\^{}2} from an inverse-gamma prior. Default \code{FALSE}, which retains
+the fixed prior.}
+
+\item{a_tau}{Shape of the inverse-gamma prior on tau^2, using the
+shape-scale parameterisation. Default 2.}
+
+\item{b_tau}{Scale of the inverse-gamma prior on tau^2. Default 1.}
 }
 \value{
 An object of class \code{c("thiessen_probit", "thiessen_outcome")}.

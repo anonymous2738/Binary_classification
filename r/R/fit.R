@@ -45,13 +45,11 @@
 #' sample size falls below 400 (Vehtari and others, 2021). A fit of one
 #' chain says so instead.
 #'
-#' A default fit runs four chains of 200 burn-in and 1000 draws each, on
-#' `getOption("mc.cores", 1L)` threads, so on one thread it costs four
-#' chains; `options(mc.cores = 4)` runs the chains on four cores for the
-#' same draws, and the fit then takes less than half the one-thread time
-#' (about 45 per cent at n = 200 on four cores of a 2025 laptop; pooling
-#' the draws and the diagnostics run on one thread), so it costs under
-#' two chains rather than four. On Friedman #1 with n = 200 and p = 10 the
+#' A default fit runs four chains of 200 burn-in and 1000 draws each.
+#' Unless `mc.cores` is set, probit fits request one thread per chain;
+#' other outcomes use one thread. Execution is capped by the available
+#' parallelism. Setting `options(mc.cores = 4)` explicitly runs the chains
+#' on up to four threads for the same draws. On Friedman #1 with n = 200 and p = 10 the
 #' smallest effective sample size over the monitored points is about 100
 #' (threshold 400) and the largest R-hat about 1.05 (threshold 1.01), so
 #' the default fit warns. More draws per chain, `general_params(draws = )`,
@@ -123,11 +121,10 @@
 #' @param threads The number of threads, a whole number. The chains are
 #'   spread over at most this many threads, each chain on one thread with
 #'   its own generator, so the draws do not depend on it; `predict()` on
-#'   the fit splits the rows over the same number. The default reads
-#'   `getOption("mc.cores", 1L)` when the fit is called, as Stan's
-#'   interfaces do, so `options(mc.cores = 4)` is the one-line opt-in and
-#'   a session that sets nothing runs on one thread, where a default fit
-#'   is four chains long.
+#'   the fit splits the rows over the same number. By default, a probit fit
+#'   requests one thread per chain and other outcomes use one thread;
+#'   `options(mc.cores = n)` overrides this for any outcome. An explicit
+#'   `threads` value overrides both defaults.
 #' @param seed The seed of the chain. `NULL`, the default, draws one from
 #'   R's stream, so [set.seed()] governs; a whole number in `[0, 2^53]`
 #'   passes to the core unchanged, so the same value reproduces the same
@@ -180,14 +177,21 @@ thiessen <- function(x, ...) {
   UseMethod("thiessen")
 }
 
+default_fit_threads <- function(threads, response, chains) {
+  if (!is.null(threads)) return(threads)
+  mc_cores <- getOption("mc.cores")
+  if (!is.null(mc_cores)) return(mc_cores)
+  if (identical(response$family, "probit")) chains else 1L
+}
+
 #' @rdname thiessen
 #' @export
 thiessen.default <- function(x, y, control = thiessen_control(), seed = NULL,
-                             chains = 4,
-                             threads = getOption("mc.cores", 1L), ...) {
+                             chains = 4, threads = NULL, ...) {
   rlang::check_dots_empty()
   design <- as_design(x)
   response <- as_response(y)
+  threads <- default_fit_threads(threads, response, chains)
   new_fit(design, response, control, seed, chains, threads,
           generic_call(match.call()))
 }
@@ -195,8 +199,7 @@ thiessen.default <- function(x, y, control = thiessen_control(), seed = NULL,
 #' @rdname thiessen
 #' @export
 thiessen.data.frame <- function(x, y, control = thiessen_control(),
-                                seed = NULL, chains = 4,
-                                threads = getOption("mc.cores", 1L), ...) {
+                                seed = NULL, chains = 4, threads = NULL, ...) {
   rlang::check_dots_empty()
   molded <- core_call(
     hardhat::mold(~ ., data = x, blueprint = blueprint_for(control))
@@ -206,6 +209,7 @@ thiessen.data.frame <- function(x, y, control = thiessen_control(),
     control$mean_params$geometry$metric
   )
   response <- as_response(y)
+  threads <- default_fit_threads(threads, response, chains)
   new_fit(design, response, control, seed, chains, threads,
           generic_call(match.call()), blueprint = molded$blueprint)
 }
@@ -213,8 +217,7 @@ thiessen.data.frame <- function(x, y, control = thiessen_control(),
 #' @rdname thiessen
 #' @export
 thiessen.formula <- function(formula, data, control = thiessen_control(),
-                             seed = NULL, chains = 4,
-                             threads = getOption("mc.cores", 1L), ...) {
+                             seed = NULL, chains = 4, threads = NULL, ...) {
   rlang::check_dots_empty()
   molded <- core_call(
     hardhat::mold(formula, data, blueprint = blueprint_for(control))
@@ -224,6 +227,7 @@ thiessen.formula <- function(formula, data, control = thiessen_control(),
     control$mean_params$geometry$metric
   )
   response <- encode_response(molded$outcomes)
+  threads <- default_fit_threads(threads, response, chains)
   new_fit(design, response, control, seed, chains, threads,
           generic_call(match.call()), blueprint = molded$blueprint)
 }

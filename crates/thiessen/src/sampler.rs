@@ -761,7 +761,17 @@ impl Sampler {
             #[cfg(feature = "experimental")]
             OutcomeConfig::Laplace(_) => LaplaceOutcome::CELL_PRIOR_HALF_WIDTH,
         };
-        let sigma_mu_sq = scaler::sigma_mu_sq(half_width, config.mean_params.k, m);
+        let sigma_mu_sq = match &config.outcome {
+            OutcomeConfig::Probit(params) if params.adaptive_shrinkage => {
+                let tau_sq = if params.a_tau > 1.0 {
+                    params.b_tau / (params.a_tau - 1.0)
+                } else {
+                    params.b_tau / (params.a_tau + 1.0)
+                };
+                tau_sq / m as f64
+            }
+            _ => scaler::sigma_mu_sq(half_width, config.mean_params.k, m),
+        };
         // Both slots declare identical geometry and structure, so the
         // variance prior differs from the mean prior only where its group
         // does.
@@ -841,6 +851,9 @@ impl Sampler {
                     params.estimate_intercept,
                     params.sigma_beta,
                     config.offset(),
+                    params.adaptive_shrinkage,
+                    params.a_tau,
+                    params.b_tau,
                 );
                 outcome.init(&y_scaled);
                 Outcome::Probit(outcome)
@@ -953,6 +966,12 @@ impl Sampler {
         } else {
             y_scaled
         };
+        let draw_capacity = config.general_params.draws;
+        let stores_intercept = outcome.as_probit().is_some();
+        let stores_tau_sq = outcome
+            .as_probit()
+            .and_then(ProbitOutcome::tau_sq)
+            .is_some();
 
         Ok(Self {
             rng,
@@ -967,7 +986,7 @@ impl Sampler {
             variance,
             precision,
             lambda,
-            kept: Posterior::empty(),
+            kept: Posterior::with_capacity(draw_capacity, stores_intercept, stores_tau_sq),
             fit_sums: Some(FitSums {
                 scaled: vec![0.0; n],
                 response: vec![0.0; n],
@@ -993,8 +1012,23 @@ impl Sampler {
             #[cfg(test)]
             self.breakage,
         );
+        self.update_global_shrinkage();
         #[cfg(feature = "experimental")]
         self.update_inclusion();
+    }
+
+    fn update_global_shrinkage(&mut self) {
+        let sigma_mu_sq = {
+            let mean = &self.mean;
+            let outcome = &mut self.outcome;
+            let rng = &mut self.rng;
+            outcome
+                .as_probit_mut()
+                .and_then(|probit| probit.update_global_shrinkage(mean.tessellations(), rng))
+        };
+        if let Some(sigma_mu_sq) = sigma_mu_sq {
+            self.mean.set_sigma_mu_sq(sigma_mu_sq);
+        }
     }
 
     /// The DART updates: s | dims, theta by a Metropolis step whose
@@ -1267,6 +1301,8 @@ impl Sampler {
         );
         self.kept
             .push_intercept(self.outcome.as_probit().map(ProbitOutcome::intercept));
+        self.kept
+            .push_tau_sq(self.outcome.as_probit().and_then(ProbitOutcome::tau_sq));
         self.accumulate_fit();
     }
 
@@ -1736,6 +1772,7 @@ impl Sampler {
         self.update_noise(false);
         self.mean
             .conjugate_sweep(&self.x, &self.y, &self.precision, &mut self.rng);
+        self.update_global_shrinkage();
     }
 
     /// Replace mean tessellation `j` by `t`, whose cell means must be zero,
@@ -1949,6 +1986,24 @@ mod tests {
     }
 
     #[test]
+    fn adaptive_probit_updates_and_keeps_the_global_variance() {
+        let (x, labels) = labels(30);
+        let config = small()
+            .with_outcome(OutcomeConfig::probit())
+            .with_adaptive_shrinkage(2.0, 1.0);
+        let mut sampler = Sampler::new(&config, &x, &labels, 17).unwrap();
+        assert_eq!(sampler.mean_sigma_mu_sq(), 1.0 / 10.0);
+
+        sampler.step();
+
+        let tau_sq = sampler.outcome.as_probit().unwrap().tau_sq().unwrap();
+        assert!(tau_sq.is_finite() && tau_sq > 0.0);
+        assert_eq!(sampler.mean_sigma_mu_sq(), tau_sq / 10.0);
+        sampler.keep();
+        assert_eq!(sampler.kept.tau_sq(), &[tau_sq]);
+    }
+
+    #[test]
     fn heteroscedastic_state() {
         let (x, y) = toy(30);
         let config = small().with_m_var(4);
@@ -2133,7 +2188,7 @@ mod tests {
             let b = centres.len();
             let mut sampler = Sampler::pinned_prior(config, &x, &y, lambda, seed).unwrap();
             let fixed = Tessellation {
-                centres,
+                centres: centres.into(),
                 dims: vec![0],
                 mus: vec![0.0; b],
                 betas: Vec::new(),

@@ -336,6 +336,18 @@ pub struct ProbitParams {
     /// Standard deviation of the N(0, sigma_beta^2) intercept prior.
     /// Default 1.
     pub sigma_beta: f64,
+    /// Learn the global variance of the cell means with an inverse-gamma
+    /// prior. Default `false`.
+    #[serde(skip_serializing_if = "is_false")]
+    pub adaptive_shrinkage: bool,
+    /// Shape of the inverse-gamma prior on the global cell-mean variance.
+    /// Default 2.
+    #[serde(skip_serializing_if = "is_default_a_tau")]
+    pub a_tau: f64,
+    /// Scale of the inverse-gamma prior on the global cell-mean variance.
+    /// Default 1.
+    #[serde(skip_serializing_if = "is_default_b_tau")]
+    pub b_tau: f64,
 }
 
 impl<'de> serde::Deserialize<'de> for ProbitParams {
@@ -350,6 +362,12 @@ impl<'de> serde::Deserialize<'de> for ProbitParams {
             estimate_intercept: Option<bool>,
             #[serde(default = "default_sigma_beta")]
             sigma_beta: f64,
+            #[serde(default)]
+            adaptive_shrinkage: bool,
+            #[serde(default = "default_a_tau")]
+            a_tau: f64,
+            #[serde(default = "default_b_tau")]
+            b_tau: f64,
         }
 
         let fields = <Fields as serde::Deserialize>::deserialize(deserializer)?;
@@ -357,6 +375,9 @@ impl<'de> serde::Deserialize<'de> for ProbitParams {
             offset: fields.offset,
             estimate_intercept: fields.estimate_intercept.unwrap_or(fields.offset.is_none()),
             sigma_beta: fields.sigma_beta,
+            adaptive_shrinkage: fields.adaptive_shrinkage,
+            a_tau: fields.a_tau,
+            b_tau: fields.b_tau,
         })
     }
 }
@@ -365,12 +386,35 @@ fn default_sigma_beta() -> f64 {
     1.0
 }
 
+fn default_a_tau() -> f64 {
+    2.0
+}
+
+fn default_b_tau() -> f64 {
+    1.0
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
+fn is_default_a_tau(value: &f64) -> bool {
+    *value == default_a_tau()
+}
+
+fn is_default_b_tau(value: &f64) -> bool {
+    *value == default_b_tau()
+}
+
 impl Default for ProbitParams {
     fn default() -> Self {
         Self {
             offset: None,
             estimate_intercept: true,
             sigma_beta: 1.0,
+            adaptive_shrinkage: false,
+            a_tau: default_a_tau(),
+            b_tau: default_b_tau(),
         }
     }
 }
@@ -1142,6 +1186,18 @@ impl Config {
         self
     }
 
+    /// Learn the global variance of the binary probit's cell means with
+    /// an inverse-gamma prior in shape-scale parameterisation.
+    #[must_use]
+    pub fn with_adaptive_shrinkage(mut self, a_tau: f64, b_tau: f64) -> Self {
+        if let Outcome::Probit(params) = &mut self.outcome {
+            params.adaptive_shrinkage = true;
+            params.a_tau = a_tau;
+            params.b_tau = b_tau;
+        }
+        self
+    }
+
     /// Cutpoint prior standard deviation of the ordinal outcome; no
     /// effect under another outcome. Experimental.
     #[cfg(feature = "experimental")]
@@ -1532,6 +1588,8 @@ impl Config {
                         format!("must be finite and positive, got {}", params.sigma_beta),
                     ));
                 }
+                positive("a_tau", params.a_tau)?;
+                positive("b_tau", params.b_tau)?;
             }
             #[cfg(not(feature = "experimental"))]
             Outcome::Gated(gated) => gated.unreachable(),
@@ -1896,6 +1954,16 @@ mod tests {
         assert!(probit.clone().with_offset(0.3).validate().is_ok());
         rejects(probit.clone().with_sigma_beta(0.0), "sigma_beta");
         rejects(probit.clone().with_sigma_beta(f64::INFINITY), "sigma_beta");
+        rejects(probit.clone().with_adaptive_shrinkage(0.0, 1.0), "a_tau");
+        rejects(
+            probit.clone().with_adaptive_shrinkage(2.0, f64::INFINITY),
+            "b_tau",
+        );
+        assert!(probit
+            .clone()
+            .with_adaptive_shrinkage(2.0, 1.0)
+            .validate()
+            .is_ok());
         // Setters for another outcome's parameters have no effect.
         assert_eq!(probit.clone().with_nu(0.0), probit);
         assert_eq!(Config::new().with_offset(0.3), Config::new());
@@ -1974,6 +2042,7 @@ mod tests {
         assert!(matches!(
             &default_probit.outcome,
             Outcome::Probit(params) if params.estimate_intercept && params.sigma_beta == 1.0
+                && !params.adaptive_shrinkage && params.a_tau == 2.0 && params.b_tau == 1.0
         ));
         let probit: Config =
             serde_json::from_str(r#"{"outcome": {"probit": {"offset": 0.3}}}"#).unwrap();
@@ -1995,6 +2064,15 @@ mod tests {
             "{gaussian}"
         );
         assert!(serde_json::from_str::<Config>(r#"{"outcome": {"cauchy": {}}}"#).is_err());
+        let adaptive: Config = serde_json::from_str(
+            r#"{"outcome":{"probit":{"adaptive_shrinkage":true,"a_tau":3.0,"b_tau":0.5}}}"#,
+        )
+        .unwrap();
+        assert!(matches!(
+            &adaptive.outcome,
+            Outcome::Probit(params)
+                if params.adaptive_shrinkage && params.a_tau == 3.0 && params.b_tau == 0.5
+        ));
     }
 
     #[test]

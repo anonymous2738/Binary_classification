@@ -29,6 +29,8 @@ grid; \code{cutpoint[k]}, the interior cutpoints of the ordinal model;
 \code{bandwidth[j]}, the soft-membership bandwidth of tessellation j;
 \code{inclusion_weight[j]} and \code{concentration}, the DART inclusion weight of
 covariate j and the Dirichlet concentration.
+Adaptive probit shrinkage adds \code{tau2}, the global variance of the cell
+means.
 }
 \details{
 The chain dimension holds the chains of the fit. A fit of one chain has

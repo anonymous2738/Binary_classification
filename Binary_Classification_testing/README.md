@@ -35,14 +35,30 @@ Rscript Binary_Classification_testing/run_simulations.R \
 
 ## Intercept and class-imbalance comparison
 
-`run_intercept_simulation.R` compares the original zero-intercept model, a
-fixed offset initialised from the stabilised training prevalence, and the
-estimated-intercept model. The same generated train/test sets and tessellation
-hyperparameters are used for all three fits at target marginal prevalences of
-50%, 25%, 10%, 5% and 1%. It writes replicate-level CSV data for accuracy,
-balanced accuracy, macro F1, ROC-AUC, PR-AUC, Brier score, log loss,
-probability MSE, runtime, intercept draws, and intercept convergence. All
-generated plots are PDF files sized 6 by 5 inches.
+`run_intercept_simulation.R` compares the zero-intercept and estimated-
+intercept probit models in paired runs at 5%, 10%, 25%, 45%, 50%, 75%, and
+95% target
+positive prevalence. The default runs 8 replicates per prevalence and
+reports held-out predictive scores as well as recovery and interval coverage
+for the true intercept. Its signal is the simple mean-zero function
+`0.25 sin(2 pi X1) + 0.2 (X2 - 0.5)`; the intercept is calibrated for each
+prevalence. Outputs default to `Binary_Intercept_Simple_Revised_Results/`
+and include per-replicate paired metrics and intercept-recovery CSVs, summary
+tables, and comparison plots. Example heat maps, reliability plots,
+probability comparisons, risk-coverage plots, and posterior diagnostics are
+saved separately for each prevalence, with filenames prefixed
+`prevalence_05`, `prevalence_10`, `prevalence_25`, `prevalence_45`,
+`prevalence_50`, `prevalence_75`, or `prevalence_95`.
+Aggregate metric plots compare all prevalences together. Both model variants
+use adaptive global shrinkage for cell means (`tau^2`) and an intercept prior
+standard deviation of 3 for the estimated-intercept fit. Runs request up to
+16 workers by default, capped by detected physical
+cores and the number of jobs. Chain threads are split across workers to avoid
+CPU oversubscription; use `--workers 1` to run paired simulations serially,
+or increase `--workers` if your machine has enough memory. PNG copies are
+disabled by default to save disk space; pass
+`--png true` to generate them. Reduce the replicate count and sampler
+schedule for a quick pipeline check:
 
 These studies require the repository build of `thiessen` with intercept
 support. From the repository root, install it with:
@@ -62,20 +78,22 @@ For a quick pipeline check, reduce the data and sampler schedule:
 ```sh
 Rscript Binary_Classification_testing/run_intercept_simulation.R \
   --replicates 1 --n 200 --burn-in 5 --draws 10 --tessellations 8 \
-  --out /tmp/binary-intercept-check
+  --workers 1 --out /tmp/binary-intercept-check
 ```
 
-The script uses two or more chains for the intercept R-hat and effective
-sample-size plots. Increase replicates and posterior draws for stable
-comparisons; the quick settings are only for checking the pipeline.
+`--n` sets both training and test sample sizes; use `--n-train` and
+`--n-test` to set them separately. At least two chains are required. Increase
+replicates and posterior draws for stable comparisons; the quick settings
+are only for checking the pipeline.
 
 ## Simple intercept performance check
 
 `run_simple_intercept_simulation.R` gives a small paired comparison at 10%
 target prevalence: fixed zero intercept versus the estimated intercept.
 Each replicate uses the same generated training and test sets for both
-methods and reports accuracy, balanced accuracy, Brier score, probability
-MSE against the known probabilities, and runtime. It writes replicate-level
+methods, with adaptive global shrinkage (`tau^2`) enabled for both fits, and
+reports accuracy, balanced accuracy, Brier score, probability MSE against the
+known probabilities, and runtime. It writes replicate-level
 and summary CSV files, paired estimated-minus-fixed differences, and a 6 by
 5 inch Brier-score PDF.
 

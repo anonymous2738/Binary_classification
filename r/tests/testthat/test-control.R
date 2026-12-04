@@ -109,6 +109,12 @@ test_that("the outcome constructors print as their calls", {
   expect_identical(
     format(probit_outcome(offset = 0.5)), "probit_outcome(offset = 0.5)"
   )
+  expect_identical(
+    format(probit_outcome(adaptive_shrinkage = TRUE)),
+    paste0(
+      "probit_outcome(adaptive_shrinkage = TRUE, a_tau = 2, b_tau = 1)"
+    )
+  )
   expect_output(
     print(gaussian_outcome(nu = 3)), "gaussian_outcome(nu = 3", fixed = TRUE
   )
@@ -117,6 +123,11 @@ test_that("the outcome constructors print as their calls", {
 test_that("the probit constructor exposes an estimated intercept prior", {
   expect_error(probit_outcome(sigma_beta = 0), class = "thiessen_error")
   expect_error(probit_outcome(sigma_beta = Inf), class = "thiessen_error")
+  expect_error(probit_outcome(a_tau = 0), class = "thiessen_error")
+  expect_error(probit_outcome(b_tau = Inf), class = "thiessen_error")
+  expect_error(
+    probit_outcome(a_tau = 3), class = "thiessen_error"
+  )
   control <- thiessen_control(
     outcome = probit_outcome(sigma_beta = 1.5)
   )
@@ -127,6 +138,16 @@ test_that("the probit constructor exposes an estimated intercept prior", {
   expect_identical(outcome$sigma_beta, 1.5)
   expect_null(outcome$estimate_intercept)
   expect_identical(probit_outcome(offset = 0.5)$estimate_intercept, FALSE)
+
+  adaptive <- thiessen_control(
+    outcome = probit_outcome(adaptive_shrinkage = TRUE, a_tau = 3, b_tau = 0.5)
+  )
+  adaptive_outcome <- jsonlite::fromJSON(
+    config_json(adaptive), simplifyVector = FALSE
+  )$outcome$probit
+  expect_identical(adaptive_outcome$adaptive_shrinkage, TRUE)
+  expect_equal(adaptive_outcome$a_tau, 3)
+  expect_equal(adaptive_outcome$b_tau, 0.5)
 })
 
 test_that("the parameter groups print as their calls", {
@@ -142,6 +163,7 @@ test_that("a formatted group parses back to the group", {
     gaussian_outcome(nu = 3),
     probit_outcome(),
     probit_outcome(offset = 0.5),
+    probit_outcome(adaptive_shrinkage = TRUE, a_tau = 3, b_tau = 0.5),
     general_params(burn_in = 10, draws = 20, prior_only = TRUE),
     geometry_params(
       metric = list("euclidean", list(spherical = list(sphere = 0))),

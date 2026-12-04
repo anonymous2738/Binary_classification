@@ -41,8 +41,43 @@ test_that("binary posterior draws include the sampled intercept", {
 
   expect_true(all(c("beta0", "baseline_probability") %in%
                     posterior::variables(draws)))
+  expect_false("tau2" %in% posterior::variables(draws))
   expect_length(draws$beta0, fit$n_draws)
   expect_true(is.finite(summary(fit)$baseline_probability_mean))
+})
+
+test_that("adaptive probit draws expose the global shrinkage variance", {
+  skip_if_not_installed("posterior")
+  fixture <- small_fixture()
+  labels <- as.double(fixture$y >= stats::median(fixture$y))
+  expect_warning(
+    fit <- thiessen(
+      fixture$x, labels,
+      small_control(outcome = probit_outcome(adaptive_shrinkage = TRUE)),
+      seed = 12, chains = 2
+    ),
+    "chains may not have converged"
+  )
+  draws <- posterior::as_draws_df(fit)
+
+  expect_true("tau2" %in% posterior::variables(draws))
+  expect_length(draws$tau2, fit$n_draws)
+  expect_true(all(is.finite(draws$tau2) & draws$tau2 > 0))
+  expect_true(is.finite(summary(fit)$tau2_mean))
+
+  prior_fit <- thiessen(
+    fixture$x, labels,
+    thiessen_control(
+      tessellations = 8,
+      outcome = probit_outcome(adaptive_shrinkage = TRUE),
+      general_params = general_params(
+        burn_in = 5, draws = 10, prior_only = TRUE
+      )
+    ),
+    seed = 13, chains = 1
+  )
+  prior_draws <- posterior::as_draws_df(prior_fit)
+  expect_true(all(is.finite(prior_draws$tau2) & prior_draws$tau2 > 0))
 })
 
 test_that("the heteroscedastic model exposes no sigma variable", {

@@ -6,7 +6,7 @@
 //! heteroscedastic variance function is a multiplicative ensemble of
 //! [`InverseGammaCells`](crate::cells::InverseGammaCells).
 
-use crate::cells::{CellFamily, Context, Stats};
+use crate::cells::{CellFamily, Context, GaussianCells, Stats};
 use crate::data::Data;
 use crate::geometry::Geometry;
 use crate::maths;
@@ -90,7 +90,7 @@ impl<F: CellFamily> Ensemble<F> {
                 let centre = prior.coordinate(dim, rng);
                 let tau = bandwidth_rate.map(|rate| -maths::ln(1.0 - rng::uniform(rng)) / rate);
                 Tessellation {
-                    centres: vec![centre],
+                    centres: vec![centre].into(),
                     dims: vec![dim],
                     mus: vec![cell_value],
                     betas: Vec::new(),
@@ -399,6 +399,13 @@ impl<F: CellFamily> Ensemble<F> {
 /// The kernel-weighted sum of the cell values at one observation.
 fn soft_value(mus: &[f64], weights: &[f64]) -> f64 {
     mus.iter().zip(weights).map(|(&mu, &w)| mu * w).sum()
+}
+
+impl Ensemble<GaussianCells> {
+    /// Change the Gaussian cell-mean prior variance for the next sweep.
+    pub(crate) fn set_sigma_mu_sq(&mut self, sigma_mu_sq: f64) {
+        self.family.sigma_mu_sq = sigma_mu_sq;
+    }
 }
 
 #[cfg(test)]

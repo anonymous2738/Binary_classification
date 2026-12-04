@@ -295,6 +295,7 @@ fn core_posterior_draws(state: ExternalPtr<FittedHandle>) -> Result<List> {
         inclusion_weight = draw_matrix(fitted.inclusion_weight_draws()),
         concentration = fitted.concentration_draws().to_vec(),
         intercept = fitted.intercept_draws().to_vec(),
+        tau2 = fitted.posterior().tau_sq().to_vec(),
         baseline_probability = fitted.baseline_probability_draws()
     ))
 }

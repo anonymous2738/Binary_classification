@@ -24,7 +24,7 @@ if (!requireNamespace("posterior", quietly = TRUE)) {
 }
 
 replicates <- 5L
-n_train <- 500L
+n_train <- 2000L
 n_test <- 2000L
 target_prevalence <- 0.10
 slope <- 6

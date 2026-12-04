@@ -43,6 +43,13 @@ gaussian_outcome <- function(nu = 6, q = 0.85) {
 #' @param offset A fixed beta_0 used when `estimate_intercept = FALSE`.
 #'   Supplying `offset` with the default `estimate_intercept` selects the
 #'   fixed-intercept mode for compatibility.
+#' @param adaptive_shrinkage Whether to use a mean-zero normal prior for
+#'   each cell mean with variance `tau^2 / m`, while learning one shared
+#'   `tau^2` from an inverse-gamma prior. Default `FALSE`, which retains
+#'   the fixed prior.
+#' @param a_tau Shape of the inverse-gamma prior on tau^2, using the
+#'   shape-scale parameterisation. Default 2.
+#' @param b_tau Scale of the inverse-gamma prior on tau^2. Default 1.
 #'
 #' @return An object of class `c("thiessen_probit", "thiessen_outcome")`.
 #'
@@ -51,12 +58,25 @@ gaussian_outcome <- function(nu = 6, q = 0.85) {
 #' probit_outcome()
 #' @export
 probit_outcome <- function(offset = NULL, estimate_intercept = TRUE,
-                           sigma_beta = 1) {
+                           sigma_beta = 1, adaptive_shrinkage = FALSE,
+                           a_tau = 2, b_tau = 1) {
   estimate_intercept_missing <- missing(estimate_intercept)
   check_flag(estimate_intercept)
+  check_flag(adaptive_shrinkage)
   check_number(sigma_beta)
   if (!is.finite(sigma_beta) || sigma_beta <= 0) {
     thiessen_abort("`sigma_beta` must be positive.")
+  }
+  check_number(a_tau)
+  check_number(b_tau)
+  if (!is.finite(a_tau) || a_tau <= 0) {
+    thiessen_abort("`a_tau` must be positive.")
+  }
+  if (!is.finite(b_tau) || b_tau <= 0) {
+    thiessen_abort("`b_tau` must be positive.")
+  }
+  if (!adaptive_shrinkage && (a_tau != 2 || b_tau != 1)) {
+    thiessen_abort("`a_tau` and `b_tau` require `adaptive_shrinkage = TRUE`.")
   }
   check_number(offset, allow_null = TRUE)
   if (!is.null(offset) && estimate_intercept_missing) {
@@ -67,7 +87,10 @@ probit_outcome <- function(offset = NULL, estimate_intercept = TRUE,
     list(
       offset = offset,
       estimate_intercept = if (estimate_intercept) NULL else FALSE,
-      sigma_beta = if (sigma_beta == 1) NULL else sigma_beta
+      sigma_beta = if (sigma_beta == 1) NULL else sigma_beta,
+      adaptive_shrinkage = if (adaptive_shrinkage) TRUE else NULL,
+      a_tau = if (adaptive_shrinkage) a_tau else NULL,
+      b_tau = if (adaptive_shrinkage) b_tau else NULL
     )
   )
 }

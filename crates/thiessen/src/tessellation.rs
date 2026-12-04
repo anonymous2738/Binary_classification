@@ -4,6 +4,7 @@
 use crate::data::Data;
 use crate::error::{Error, Result};
 use crate::geometry::Geometry;
+use std::sync::Arc;
 
 /// One tessellation: b centres in a d-dimensional subspace of the scaled
 /// covariate space, one cell mean per centre.
@@ -11,7 +12,7 @@ use crate::geometry::Geometry;
 #[serde(try_from = "TessellationParts")]
 pub struct Tessellation {
     /// Row-major b by d centre coordinates (scaled space).
-    pub(crate) centres: Vec<f64>,
+    pub(crate) centres: Arc<Vec<f64>>,
     /// The d active covariates, zero-based column indices, in centre
     /// coordinate order.
     pub(crate) dims: Vec<usize>,
@@ -30,7 +31,7 @@ pub struct Tessellation {
 impl Clone for Tessellation {
     fn clone(&self) -> Self {
         Self {
-            centres: self.centres.clone(),
+            centres: Arc::clone(&self.centres),
             dims: self.dims.clone(),
             mus: self.mus.clone(),
             betas: self.betas.clone(),
@@ -39,7 +40,7 @@ impl Clone for Tessellation {
     }
 
     fn clone_from(&mut self, source: &Self) {
-        self.centres.clone_from(&source.centres);
+        self.centres = Arc::clone(&source.centres);
         self.dims.clone_from(&source.dims);
         self.mus.clone_from(&source.mus);
         self.betas.clone_from(&source.betas);
@@ -51,7 +52,7 @@ impl Tessellation {
     /// No cells and no dimensions: a buffer a proposal is written into.
     pub(crate) fn empty() -> Self {
         Self {
-            centres: Vec::new(),
+            centres: Arc::new(Vec::new()),
             dims: Vec::new(),
             mus: Vec::new(),
             betas: Vec::new(),
@@ -62,6 +63,12 @@ impl Tessellation {
     /// Number of cells b.
     pub fn n_cells(&self) -> usize {
         self.mus.len()
+    }
+
+    /// Mutable centre coordinates, copying only when a posterior snapshot
+    /// still shares this structure.
+    pub(crate) fn centres_mut(&mut self) -> &mut Vec<f64> {
+        Arc::make_mut(&mut self.centres)
     }
 
     /// Number of active covariates d.
@@ -256,7 +263,7 @@ impl TryFrom<TessellationParts> for Tessellation {
             ));
         }
         Ok(Self {
-            centres: parts.centres,
+            centres: Arc::new(parts.centres),
             dims: parts.dims,
             mus: parts.mus,
             betas: parts.betas,
@@ -628,10 +635,10 @@ mod tests {
                 dims.push(c);
             }
         }
-        let centres = (0..b * d).map(|_| 0.5 * standard_normal(rng)).collect();
+        let centres: Vec<f64> = (0..b * d).map(|_| 0.5 * standard_normal(rng)).collect();
         let mus = (0..b).map(|_| standard_normal(rng)).collect();
         Tessellation {
-            centres,
+            centres: centres.into(),
             dims,
             mus,
             betas: Vec::new(),
@@ -647,7 +654,7 @@ mod tests {
     fn nearest_is_lowest_index_on_ties() {
         let g = Geometry::euclidean(1);
         let t = Tessellation {
-            centres: vec![0.0, 0.0, 1.0],
+            centres: vec![0.0, 0.0, 1.0].into(),
             dims: vec![0],
             mus: vec![1.0, 2.0, 3.0],
             betas: Vec::new(),
@@ -675,7 +682,27 @@ mod tests {
                 let (cell, key) = t.nearest(x.row(i), &g);
                 assert_eq!((full.cells[i], full.keys[i]), (cell, key));
             }
+
         }
+    }
+
+    #[test]
+    fn cloned_draws_share_centres_until_mutated() {
+        let mut rng = chain_rng(7);
+        let original = random_tessellation(3, 4, 2, &mut rng);
+        let snapshot = original.clone();
+        assert!(std::sync::Arc::ptr_eq(
+            &original.centres,
+            &snapshot.centres
+        ));
+
+        let mut changed = snapshot;
+        changed.centres_mut()[0] += 1.0;
+        assert!(!std::sync::Arc::ptr_eq(
+            &original.centres,
+            &changed.centres
+        ));
+        assert_ne!(original.centres[0], changed.centres[0]);
     }
 
     #[test]
@@ -699,7 +726,7 @@ mod tests {
 
             let mut added = t.clone();
             added
-                .centres
+                .centres_mut()
                 .extend((0..d).map(|_| 0.5 * standard_normal(&mut rng)));
             added.mus.push(0.0);
             assert_eq!(
@@ -709,7 +736,7 @@ mod tests {
 
             let moved_index = uniform_index(b, &mut rng);
             let mut moved = t.clone();
-            for v in &mut moved.centres[moved_index * d..(moved_index + 1) * d] {
+            for v in &mut moved.centres_mut()[moved_index * d..(moved_index + 1) * d] {
                 *v = 0.5 * standard_normal(&mut rng);
             }
             assert_eq!(
@@ -721,7 +748,7 @@ mod tests {
                 let removed_index = uniform_index(b, &mut rng);
                 let mut removed = t.clone();
                 removed
-                    .centres
+                    .centres_mut()
                     .drain(removed_index * d..(removed_index + 1) * d);
                 removed.mus.remove(removed_index);
                 assert_eq!(
@@ -747,7 +774,7 @@ mod tests {
 
             let mut added = t.clone();
             added
-                .centres
+                .centres_mut()
                 .extend((0..d).map(|_| 0.5 * standard_normal(&mut rng)));
             added.mus.push(0.0);
             assert_eq!(
@@ -757,7 +784,7 @@ mod tests {
 
             let moved_index = uniform_index(b, &mut rng);
             let mut moved = t.clone();
-            for v in &mut moved.centres[moved_index * d..(moved_index + 1) * d] {
+            for v in &mut moved.centres_mut()[moved_index * d..(moved_index + 1) * d] {
                 *v = 0.5 * standard_normal(&mut rng);
             }
             assert_eq!(
@@ -769,7 +796,7 @@ mod tests {
                 let removed_index = uniform_index(b, &mut rng);
                 let mut removed = t.clone();
                 removed
-                    .centres
+                    .centres_mut()
                     .drain(removed_index * d..(removed_index + 1) * d);
                 removed.mus.remove(removed_index);
                 assert_eq!(
@@ -813,7 +840,7 @@ mod tests {
     fn a_tiny_bandwidth_recovers_the_hard_value() {
         let g = Geometry::euclidean(1);
         let mut t = Tessellation {
-            centres: vec![0.0, 1.0],
+            centres: vec![0.0, 1.0].into(),
             dims: vec![0],
             mus: vec![2.0, -3.0],
             betas: Vec::new(),
@@ -830,7 +857,7 @@ mod tests {
     #[test]
     fn serde_keeps_the_bandwidth() {
         let t = Tessellation {
-            centres: vec![0.1, 0.2],
+            centres: vec![0.1, 0.2].into(),
             dims: vec![0],
             mus: vec![1.0, -1.0],
             betas: Vec::new(),
@@ -850,7 +877,7 @@ mod tests {
     #[test]
     fn serde_validates() {
         let t = Tessellation {
-            centres: vec![0.1, 0.2],
+            centres: vec![0.1, 0.2].into(),
             dims: vec![2],
             mus: vec![1.0, -1.0],
             betas: Vec::new(),

@@ -10,7 +10,8 @@
 #' `bandwidth[j]`, `inclusion_weight[j]` and `concentration`.
 #' Binary probit fits also carry `beta0` and `baseline_probability =
 #' Phi(beta0)` per draw. The latter is the probability at zero ensemble
-#' contribution, not the marginal class prevalence.
+#' contribution, not the marginal class prevalence. Under adaptive
+#' probit shrinkage, `tau2` is the global cell-mean variance per draw.
 #'
 #' @param object An object of class `"thiessen"`.
 #' @return A double matrix, one row per kept draw.
@@ -55,6 +56,9 @@ draws_matrix_of <- function(object) {
       dimnames = list(NULL, "baseline_probability")
     )
   }
+  if (length(extras$tau2) > 0L) {
+    blocks$tau2 <- matrix(extras$tau2, ncol = 1L, dimnames = list(NULL, "tau2"))
+  }
   do.call(cbind, blocks)
 }
 
@@ -87,6 +91,8 @@ chain_array <- function(draws, chains) {
 #' `bandwidth[j]`, the soft-membership bandwidth of tessellation j;
 #' `inclusion_weight[j]` and `concentration`, the DART inclusion weight of
 #' covariate j and the Dirichlet concentration.
+#' Adaptive probit shrinkage adds `tau2`, the global variance of the cell
+#' means.
 #'
 #' The chain dimension holds the chains of the fit. A fit of one chain has
 #' one chain, and `posterior::summarise_draws()` then reports R-hat as `NA`;

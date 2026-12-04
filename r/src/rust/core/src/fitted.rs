@@ -21,7 +21,8 @@ use crate::threads;
 /// cutpoints per draw under the ordinal model above two categories; the
 /// error degrees of freedom per draw under the Student-t model with a
 /// grid; the inclusion weights and their concentration per draw under
-/// the DART inclusion prior.
+/// the DART inclusion prior; the global cell-mean variance per draw under
+/// adaptive probit shrinkage.
 ///
 /// The soft-membership bandwidth is not here: it belongs to a
 /// tessellation and is kept on it, one per tessellation per draw.
@@ -41,6 +42,8 @@ pub struct Posterior {
     concentration: Vec<f64>,
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     intercept: Vec<f64>,
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    tau_sq: Vec<f64>,
 }
 
 impl Posterior {
@@ -54,7 +57,24 @@ impl Posterior {
             inclusion_weights: Vec::new(),
             concentration: Vec::new(),
             intercept: Vec::new(),
+            tau_sq: Vec::new(),
         }
+    }
+
+    pub(crate) fn with_capacity(
+        n_draws: usize,
+        stores_intercept: bool,
+        stores_tau_sq: bool,
+    ) -> Self {
+        let mut posterior = Self::empty();
+        posterior.tessellations.reserve_exact(n_draws);
+        if stores_intercept {
+            posterior.intercept.reserve_exact(n_draws);
+        }
+        if stores_tau_sq {
+            posterior.tau_sq.reserve_exact(n_draws);
+        }
+        posterior
     }
 
     pub(crate) fn push(
@@ -129,8 +149,18 @@ impl Posterior {
         &self.intercept
     }
 
+    /// The adaptive probit's global cell-mean variance per kept draw;
+    /// empty when adaptive shrinkage is disabled.
+    pub fn tau_sq(&self) -> &[f64] {
+        &self.tau_sq
+    }
+
     pub(crate) fn push_intercept(&mut self, intercept: Option<f64>) {
         self.intercept.extend(intercept);
+    }
+
+    pub(crate) fn push_tau_sq(&mut self, tau_sq: Option<f64>) {
+        self.tau_sq.extend(tau_sq);
     }
 
     pub(crate) fn extend(&mut self, other: &Self) {
@@ -144,6 +174,20 @@ impl Posterior {
             .extend_from_slice(&other.inclusion_weights);
         self.concentration.extend_from_slice(&other.concentration);
         self.intercept.extend_from_slice(&other.intercept);
+        self.tau_sq.extend_from_slice(&other.tau_sq);
+    }
+
+    pub(crate) fn append(&mut self, mut other: Self) {
+        self.sigma_sq.append(&mut other.sigma_sq);
+        self.tessellations.append(&mut other.tessellations);
+        self.variance_tessellations
+            .append(&mut other.variance_tessellations);
+        self.cutpoints.append(&mut other.cutpoints);
+        self.dfs.append(&mut other.dfs);
+        self.inclusion_weights.append(&mut other.inclusion_weights);
+        self.concentration.append(&mut other.concentration);
+        self.intercept.append(&mut other.intercept);
+        self.tau_sq.append(&mut other.tau_sq);
     }
 }
 
@@ -163,6 +207,8 @@ struct PosteriorParts {
     concentration: Vec<f64>,
     #[serde(default)]
     intercept: Vec<f64>,
+    #[serde(default)]
+    tau_sq: Vec<f64>,
 }
 
 impl TryFrom<PosteriorParts> for Posterior {
@@ -181,6 +227,7 @@ impl TryFrom<PosteriorParts> for Posterior {
             inclusion_weights,
             concentration,
             intercept,
+            tau_sq,
         } = parts;
         let tessellations = tessellation_draws(tessellations)?;
         let variance_tessellations = tessellation_draws(variance_tessellations)?;
@@ -193,6 +240,12 @@ impl TryFrom<PosteriorParts> for Posterior {
         }
         if sigma_sq.iter().any(|s| !(s.is_finite() && *s > 0.0)) {
             return Err(bad("sigma^2 draws must be finite and positive"));
+        }
+        if !(tau_sq.is_empty() || tau_sq.len() == n_draws) {
+            return Err(bad("tau^2 draws must be absent or one per draw"));
+        }
+        if tau_sq.iter().any(|tau| !(tau.is_finite() && *tau > 0.0)) {
+            return Err(bad("tau^2 draws must be finite and positive"));
         }
         let m = tessellations[0].len();
         if m == 0 || tessellations.iter().any(|d| d.len() != m) {
@@ -293,6 +346,7 @@ impl TryFrom<PosteriorParts> for Posterior {
             inclusion_weights,
             concentration,
             intercept,
+            tau_sq,
         })
     }
 }
@@ -519,6 +573,11 @@ impl TryFrom<FittedParts> for Fitted {
                     "fixed probit intercept draws equal their configured offset",
                 ));
             }
+            if (posterior.tau_sq().len() == n_draws) != params.adaptive_shrinkage {
+                return Err(bad(
+                    "tau^2 draws are present exactly under adaptive probit shrinkage",
+                ));
+            }
             if scaler.y_range() != 1.0 || scaler.y_min() != -0.5 {
                 return Err(bad("a probit fit leaves the response unscaled"));
             }
@@ -737,7 +796,7 @@ impl Fitted {
             .into_iter()
             .map(|sampler| sampler.into_fitted(0.0))
             .collect::<Result<Vec<_>>>()?;
-        Self::pooled(&chains, x, y, mean)
+        Self::pooled_owned(chains, x, y, mean)
     }
 
     /// The pooled model and the posterior mean at the rows of `x`, from
@@ -777,14 +836,69 @@ impl Fitted {
                 }
             }
         }
-        let mut pooled = Self::new(
+        Self::pooled_result(
             first.config.clone(),
             first.scaler.clone(),
+            first.categories.clone(),
             posterior,
             warnings,
-            0.0,
-            first.categories.clone(),
-        );
+            x,
+            y,
+            mean,
+        )
+    }
+
+    fn pooled_owned(
+        fits: Vec<Self>,
+        x: &Data,
+        y: &[f64],
+        mean: Option<Vec<f64>>,
+    ) -> Result<(Self, Vec<f64>)> {
+        let mismatch = |reason: &str| Error::MismatchedChains {
+            reason: reason.into(),
+        };
+        let first = fits.first().ok_or_else(|| mismatch("no chains"))?;
+        for fit in &fits[1..] {
+            if fit.config != first.config {
+                return Err(mismatch("configurations differ"));
+            }
+            if fit.scaler != first.scaler || fit.categories != first.categories {
+                return Err(mismatch("chains were fitted to different data"));
+            }
+        }
+        if y.len() != x.n_rows() {
+            return Err(Error::RowCountMismatch {
+                y_len: y.len(),
+                x_rows: x.n_rows(),
+            });
+        }
+        let config = first.config.clone();
+        let scaler = first.scaler.clone();
+        let categories = first.categories.clone();
+        let mut posterior = Posterior::empty();
+        let mut warnings = Vec::new();
+        for fit in fits {
+            posterior.append(fit.posterior);
+            for warning in fit.warnings {
+                if !warnings.contains(&warning) {
+                    warnings.push(warning);
+                }
+            }
+        }
+        Self::pooled_result(config, scaler, categories, posterior, warnings, x, y, mean)
+    }
+
+    fn pooled_result(
+        config: Config,
+        scaler: Scaler,
+        categories: Vec<Vec<f64>>,
+        posterior: Posterior,
+        warnings: Vec<Warning>,
+        x: &Data,
+        y: &[f64],
+        mean: Option<Vec<f64>>,
+    ) -> Result<(Self, Vec<f64>)> {
+        let mut pooled = Self::new(config, scaler, posterior, warnings, 0.0, categories);
         let mean = match mean {
             Some(mean) => {
                 data::validate_predict(x, pooled.scaler.n_cols())?;
@@ -822,6 +936,39 @@ impl Fitted {
     ///
     /// `FeatureCountMismatch`, `NonFiniteFeature`, `InvalidCategoryCode`.
     pub fn predict(&self, x: &Data) -> Result<Vec<f64>> {
+        if matches!(self.config.outcome, Outcome::Probit(_)) {
+            data::validate_predict(x, self.scaler.n_cols())?;
+            let geometry = self.geometry()?;
+            geometry.check_codes(x)?;
+            let x_scaled = self.scaler.scale_x(x);
+            let n = x.n_rows();
+            let draws = self.posterior.tessellations();
+            let n_draws = draws.len() as f64;
+            let mut out = vec![vec![0.0; n]];
+            self.over_row_chunks(&x_scaled, &mut out, |chunk, pieces| {
+                let means = &mut *pieces[0];
+                let mut sums = vec![0.0; chunk.n_rows()];
+                let mut keys = Vec::new();
+                for (draw_index, draw) in draws.iter().enumerate() {
+                    sums.fill(0.0);
+                    for tessellation in draw {
+                        tessellation.for_each_value(chunk, &geometry, &mut keys, |i, value| {
+                            sums[i] += value;
+                        });
+                    }
+                    let intercept = self.intercept_at(draw_index);
+                    for (mean, &sum) in means.iter_mut().zip(&sums) {
+                        *mean += maths::normal_cdf(self.scaler.unscale_y(sum) + intercept);
+                    }
+                }
+                for mean in means.iter_mut() {
+                    *mean /= n_draws;
+                }
+            });
+            return Ok(out
+                .pop()
+                .expect("one probability-mean output was allocated"));
+        }
         Ok(column_means(&self.predict_draws(x)?, x.n_rows()))
     }
 
@@ -2046,6 +2193,10 @@ mod tests {
         // draw.
         let latent = model.predict_latent(&x).unwrap();
         let draws = model.predict_draws(&x).unwrap();
+        assert_eq!(probs, column_means(&draws, x.n_rows()));
+        let mut threaded = model.clone();
+        threaded.set_threads(3);
+        assert_eq!(threaded.predict(&x).unwrap(), probs);
         for (l, d) in latent.iter().flatten().zip(draws.iter().flatten()) {
             assert!((maths::normal_cdf(*l) - d).abs() < 1e-15);
         }
