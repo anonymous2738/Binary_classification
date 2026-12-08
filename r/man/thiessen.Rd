@@ -16,6 +16,7 @@ thiessen(x, ...)
   seed = NULL,
   chains = 4,
   threads = NULL,
+  x_test = NULL,
   ...
 )
 
@@ -26,6 +27,7 @@ thiessen(x, ...)
   seed = NULL,
   chains = 4,
   threads = NULL,
+  x_test = NULL,
   ...
 )
 
@@ -36,6 +38,7 @@ thiessen(x, ...)
   seed = NULL,
   chains = 4,
   threads = NULL,
+  x_test = NULL,
   ...
 )
 }
@@ -72,13 +75,20 @@ requests one thread per chain and other outcomes use one thread;
 \code{options(mc.cores = n)} overrides this for any outcome. An explicit
 \code{threads} value overrides both defaults.}
 
+\item{x_test}{Optional test covariates, in the same form as \code{newdata} for
+\code{\link[=predict.thiessen]{predict.thiessen()}}. For binary probit only, supplying these returns
+posterior mean probabilities instead of a fit. Tessellation draws are
+not retained, so later predictions and convergence diagnostics are
+unavailable. \code{NULL} retains the ordinary fitted model.}
+
 \item{formula}{A two-sided formula. The left side names the response and
 the right side the covariates, \code{.} for every remaining column.}
 
 \item{data}{A data frame holding the columns the formula names.}
 }
 \value{
-An object of class \code{"thiessen"}: a list with the fitted state,
+With \code{x_test}, a numeric vector of mean probabilities, one per
+test row. Otherwise, an object of class \code{"thiessen"}: a list with the fitted state,
 the resolved configuration, the number of chains, the thread count,
 the number of kept draws, the
 convergence diagnostics where two or more chains ran, the seed used,

@@ -1,289 +1,289 @@
 "experiment","parameter","model","metric","n","mean","se","lower","upper"
-"Rotated axis",0,"AddiVortes","accuracy",1,0.994,NA,NA,NA
-"Sinusoid",0,"AddiVortes","accuracy",1,0.996,NA,NA,NA
-"Rotated axis",0.0654498469497874,"AddiVortes","accuracy",1,0.996,NA,NA,NA
-"Sinusoid",0.1,"AddiVortes","accuracy",1,0.987,NA,NA,NA
-"Rotated axis",0.130899693899575,"AddiVortes","accuracy",1,0.985,NA,NA,NA
-"Rotated axis",0.196349540849362,"AddiVortes","accuracy",1,0.99,NA,NA,NA
-"Sinusoid",0.2,"AddiVortes","accuracy",1,0.987,NA,NA,NA
-"Rotated axis",0.261799387799149,"AddiVortes","accuracy",1,0.99,NA,NA,NA
-"Sinusoid",0.3,"AddiVortes","accuracy",1,0.987,NA,NA,NA
-"Rotated axis",0.327249234748937,"AddiVortes","accuracy",1,0.99,NA,NA,NA
-"Rotated axis",0.392699081698724,"AddiVortes","accuracy",1,0.993,NA,NA,NA
-"Sinusoid",0.4,"AddiVortes","accuracy",1,0.984,NA,NA,NA
-"Rotated axis",0.458148928648511,"AddiVortes","accuracy",1,0.988,NA,NA,NA
-"Sinusoid",0.5,"AddiVortes","accuracy",1,0.98,NA,NA,NA
-"Rotated axis",0.523598775598299,"AddiVortes","accuracy",1,0.996,NA,NA,NA
-"Rotated axis",0.589048622548086,"AddiVortes","accuracy",1,0.99,NA,NA,NA
-"Sinusoid",0.6,"AddiVortes","accuracy",1,0.986,NA,NA,NA
-"Rotated axis",0.654498469497873,"AddiVortes","accuracy",1,0.991,NA,NA,NA
-"Sinusoid",0.7,"AddiVortes","accuracy",1,0.985,NA,NA,NA
-"Rotated axis",0.719948316447661,"AddiVortes","accuracy",1,0.986,NA,NA,NA
-"Rotated axis",0.785398163397448,"AddiVortes","accuracy",1,0.987,NA,NA,NA
-"Sinusoid",0.8,"AddiVortes","accuracy",1,0.974,NA,NA,NA
-"Sinusoid",0.9,"AddiVortes","accuracy",1,0.981,NA,NA,NA
-"Sinusoid",1,"AddiVortes","accuracy",1,0.96,NA,NA,NA
-"Rotated axis",0,"BART","accuracy",1,0.992,NA,NA,NA
-"Sinusoid",0,"BART","accuracy",1,0.995,NA,NA,NA
-"Rotated axis",0.0654498469497874,"BART","accuracy",1,0.983,NA,NA,NA
-"Sinusoid",0.1,"BART","accuracy",1,0.972,NA,NA,NA
-"Rotated axis",0.130899693899575,"BART","accuracy",1,0.985,NA,NA,NA
-"Rotated axis",0.196349540849362,"BART","accuracy",1,0.981,NA,NA,NA
-"Sinusoid",0.2,"BART","accuracy",1,0.973,NA,NA,NA
-"Rotated axis",0.261799387799149,"BART","accuracy",1,0.974,NA,NA,NA
-"Sinusoid",0.3,"BART","accuracy",1,0.973,NA,NA,NA
-"Rotated axis",0.327249234748937,"BART","accuracy",1,0.961,NA,NA,NA
-"Rotated axis",0.392699081698724,"BART","accuracy",1,0.972,NA,NA,NA
-"Sinusoid",0.4,"BART","accuracy",1,0.961,NA,NA,NA
-"Rotated axis",0.458148928648511,"BART","accuracy",1,0.981,NA,NA,NA
-"Sinusoid",0.5,"BART","accuracy",1,0.97,NA,NA,NA
-"Rotated axis",0.523598775598299,"BART","accuracy",1,0.973,NA,NA,NA
-"Rotated axis",0.589048622548086,"BART","accuracy",1,0.974,NA,NA,NA
-"Sinusoid",0.6,"BART","accuracy",1,0.962,NA,NA,NA
-"Rotated axis",0.654498469497873,"BART","accuracy",1,0.96,NA,NA,NA
+"Rotated axis",0,"AddiVortes","accuracy",1,0.997,NA,NA,NA
+"Sinusoid",0,"AddiVortes","accuracy",1,1,NA,NA,NA
+"Rotated axis",0.0654498469497874,"AddiVortes","accuracy",1,0.992,NA,NA,NA
+"Sinusoid",0.1,"AddiVortes","accuracy",1,0.989,NA,NA,NA
+"Rotated axis",0.130899693899575,"AddiVortes","accuracy",1,0.993,NA,NA,NA
+"Rotated axis",0.196349540849362,"AddiVortes","accuracy",1,0.995,NA,NA,NA
+"Sinusoid",0.2,"AddiVortes","accuracy",1,0.99,NA,NA,NA
+"Rotated axis",0.261799387799149,"AddiVortes","accuracy",1,0.994,NA,NA,NA
+"Sinusoid",0.3,"AddiVortes","accuracy",1,0.989,NA,NA,NA
+"Rotated axis",0.327249234748937,"AddiVortes","accuracy",1,0.995,NA,NA,NA
+"Rotated axis",0.392699081698724,"AddiVortes","accuracy",1,0.99,NA,NA,NA
+"Sinusoid",0.4,"AddiVortes","accuracy",1,0.99,NA,NA,NA
+"Rotated axis",0.458148928648511,"AddiVortes","accuracy",1,0.993,NA,NA,NA
+"Sinusoid",0.5,"AddiVortes","accuracy",1,0.994,NA,NA,NA
+"Rotated axis",0.523598775598299,"AddiVortes","accuracy",1,0.993,NA,NA,NA
+"Rotated axis",0.589048622548086,"AddiVortes","accuracy",1,0.989,NA,NA,NA
+"Sinusoid",0.6,"AddiVortes","accuracy",1,0.988,NA,NA,NA
+"Rotated axis",0.654498469497873,"AddiVortes","accuracy",1,0.99,NA,NA,NA
+"Sinusoid",0.7,"AddiVortes","accuracy",1,0.982,NA,NA,NA
+"Rotated axis",0.719948316447661,"AddiVortes","accuracy",1,0.987,NA,NA,NA
+"Rotated axis",0.785398163397448,"AddiVortes","accuracy",1,0.992,NA,NA,NA
+"Sinusoid",0.8,"AddiVortes","accuracy",1,0.973,NA,NA,NA
+"Sinusoid",0.9,"AddiVortes","accuracy",1,0.975,NA,NA,NA
+"Sinusoid",1,"AddiVortes","accuracy",1,0.979,NA,NA,NA
+"Rotated axis",0,"BART","accuracy",1,0.996,NA,NA,NA
+"Sinusoid",0,"BART","accuracy",1,1,NA,NA,NA
+"Rotated axis",0.0654498469497874,"BART","accuracy",1,0.988,NA,NA,NA
+"Sinusoid",0.1,"BART","accuracy",1,0.983,NA,NA,NA
+"Rotated axis",0.130899693899575,"BART","accuracy",1,0.984,NA,NA,NA
+"Rotated axis",0.196349540849362,"BART","accuracy",1,0.982,NA,NA,NA
+"Sinusoid",0.2,"BART","accuracy",1,0.982,NA,NA,NA
+"Rotated axis",0.261799387799149,"BART","accuracy",1,0.976,NA,NA,NA
+"Sinusoid",0.3,"BART","accuracy",1,0.977,NA,NA,NA
+"Rotated axis",0.327249234748937,"BART","accuracy",1,0.979,NA,NA,NA
+"Rotated axis",0.392699081698724,"BART","accuracy",1,0.971,NA,NA,NA
+"Sinusoid",0.4,"BART","accuracy",1,0.974,NA,NA,NA
+"Rotated axis",0.458148928648511,"BART","accuracy",1,0.978,NA,NA,NA
+"Sinusoid",0.5,"BART","accuracy",1,0.976,NA,NA,NA
+"Rotated axis",0.523598775598299,"BART","accuracy",1,0.974,NA,NA,NA
+"Rotated axis",0.589048622548086,"BART","accuracy",1,0.982,NA,NA,NA
+"Sinusoid",0.6,"BART","accuracy",1,0.963,NA,NA,NA
+"Rotated axis",0.654498469497873,"BART","accuracy",1,0.971,NA,NA,NA
 "Sinusoid",0.7,"BART","accuracy",1,0.96,NA,NA,NA
-"Rotated axis",0.719948316447661,"BART","accuracy",1,0.978,NA,NA,NA
-"Rotated axis",0.785398163397448,"BART","accuracy",1,0.959,NA,NA,NA
-"Sinusoid",0.8,"BART","accuracy",1,0.952,NA,NA,NA
-"Sinusoid",0.9,"BART","accuracy",1,0.947,NA,NA,NA
-"Sinusoid",1,"BART","accuracy",1,0.935,NA,NA,NA
-"Rotated axis",0,"Random forests","accuracy",1,0.998,NA,NA,NA
-"Sinusoid",0,"Random forests","accuracy",1,0.999,NA,NA,NA
-"Rotated axis",0.0654498469497874,"Random forests","accuracy",1,0.986,NA,NA,NA
-"Sinusoid",0.1,"Random forests","accuracy",1,0.977,NA,NA,NA
-"Rotated axis",0.130899693899575,"Random forests","accuracy",1,0.988,NA,NA,NA
-"Rotated axis",0.196349540849362,"Random forests","accuracy",1,0.981,NA,NA,NA
-"Sinusoid",0.2,"Random forests","accuracy",1,0.984,NA,NA,NA
-"Rotated axis",0.261799387799149,"Random forests","accuracy",1,0.976,NA,NA,NA
-"Sinusoid",0.3,"Random forests","accuracy",1,0.971,NA,NA,NA
-"Rotated axis",0.327249234748937,"Random forests","accuracy",1,0.974,NA,NA,NA
-"Rotated axis",0.392699081698724,"Random forests","accuracy",1,0.976,NA,NA,NA
-"Sinusoid",0.4,"Random forests","accuracy",1,0.971,NA,NA,NA
-"Rotated axis",0.458148928648511,"Random forests","accuracy",1,0.979,NA,NA,NA
-"Sinusoid",0.5,"Random forests","accuracy",1,0.966,NA,NA,NA
-"Rotated axis",0.523598775598299,"Random forests","accuracy",1,0.977,NA,NA,NA
+"Rotated axis",0.719948316447661,"BART","accuracy",1,0.977,NA,NA,NA
+"Rotated axis",0.785398163397448,"BART","accuracy",1,0.979,NA,NA,NA
+"Sinusoid",0.8,"BART","accuracy",1,0.955,NA,NA,NA
+"Sinusoid",0.9,"BART","accuracy",1,0.95,NA,NA,NA
+"Sinusoid",1,"BART","accuracy",1,0.952,NA,NA,NA
+"Rotated axis",0,"Random forests","accuracy",1,1,NA,NA,NA
+"Sinusoid",0,"Random forests","accuracy",1,1,NA,NA,NA
+"Rotated axis",0.0654498469497874,"Random forests","accuracy",1,0.996,NA,NA,NA
+"Sinusoid",0.1,"Random forests","accuracy",1,0.984,NA,NA,NA
+"Rotated axis",0.130899693899575,"Random forests","accuracy",1,0.992,NA,NA,NA
+"Rotated axis",0.196349540849362,"Random forests","accuracy",1,0.988,NA,NA,NA
+"Sinusoid",0.2,"Random forests","accuracy",1,0.988,NA,NA,NA
+"Rotated axis",0.261799387799149,"Random forests","accuracy",1,0.982,NA,NA,NA
+"Sinusoid",0.3,"Random forests","accuracy",1,0.984,NA,NA,NA
+"Rotated axis",0.327249234748937,"Random forests","accuracy",1,0.987,NA,NA,NA
+"Rotated axis",0.392699081698724,"Random forests","accuracy",1,0.981,NA,NA,NA
+"Sinusoid",0.4,"Random forests","accuracy",1,0.977,NA,NA,NA
+"Rotated axis",0.458148928648511,"Random forests","accuracy",1,0.978,NA,NA,NA
+"Sinusoid",0.5,"Random forests","accuracy",1,0.978,NA,NA,NA
+"Rotated axis",0.523598775598299,"Random forests","accuracy",1,0.972,NA,NA,NA
 "Rotated axis",0.589048622548086,"Random forests","accuracy",1,0.981,NA,NA,NA
-"Sinusoid",0.6,"Random forests","accuracy",1,0.964,NA,NA,NA
-"Rotated axis",0.654498469497873,"Random forests","accuracy",1,0.958,NA,NA,NA
-"Sinusoid",0.7,"Random forests","accuracy",1,0.969,NA,NA,NA
-"Rotated axis",0.719948316447661,"Random forests","accuracy",1,0.948,NA,NA,NA
-"Rotated axis",0.785398163397448,"Random forests","accuracy",1,0.945,NA,NA,NA
-"Sinusoid",0.8,"Random forests","accuracy",1,0.958,NA,NA,NA
-"Sinusoid",0.9,"Random forests","accuracy",1,0.951,NA,NA,NA
-"Sinusoid",1,"Random forests","accuracy",1,0.948,NA,NA,NA
-"Rotated axis",0,"XGBoost","accuracy",1,0.994,NA,NA,NA
-"Sinusoid",0,"XGBoost","accuracy",1,0.999,NA,NA,NA
-"Rotated axis",0.0654498469497874,"XGBoost","accuracy",1,0.988,NA,NA,NA
-"Sinusoid",0.1,"XGBoost","accuracy",1,0.982,NA,NA,NA
-"Rotated axis",0.130899693899575,"XGBoost","accuracy",1,0.987,NA,NA,NA
-"Rotated axis",0.196349540849362,"XGBoost","accuracy",1,0.98,NA,NA,NA
-"Sinusoid",0.2,"XGBoost","accuracy",1,0.98,NA,NA,NA
+"Sinusoid",0.6,"Random forests","accuracy",1,0.961,NA,NA,NA
+"Rotated axis",0.654498469497873,"Random forests","accuracy",1,0.978,NA,NA,NA
+"Sinusoid",0.7,"Random forests","accuracy",1,0.964,NA,NA,NA
+"Rotated axis",0.719948316447661,"Random forests","accuracy",1,0.969,NA,NA,NA
+"Rotated axis",0.785398163397448,"Random forests","accuracy",1,0.981,NA,NA,NA
+"Sinusoid",0.8,"Random forests","accuracy",1,0.965,NA,NA,NA
+"Sinusoid",0.9,"Random forests","accuracy",1,0.963,NA,NA,NA
+"Sinusoid",1,"Random forests","accuracy",1,0.958,NA,NA,NA
+"Rotated axis",0,"XGBoost","accuracy",1,1,NA,NA,NA
+"Sinusoid",0,"XGBoost","accuracy",1,1,NA,NA,NA
+"Rotated axis",0.0654498469497874,"XGBoost","accuracy",1,0.991,NA,NA,NA
+"Sinusoid",0.1,"XGBoost","accuracy",1,0.988,NA,NA,NA
+"Rotated axis",0.130899693899575,"XGBoost","accuracy",1,0.99,NA,NA,NA
+"Rotated axis",0.196349540849362,"XGBoost","accuracy",1,0.99,NA,NA,NA
+"Sinusoid",0.2,"XGBoost","accuracy",1,0.988,NA,NA,NA
 "Rotated axis",0.261799387799149,"XGBoost","accuracy",1,0.975,NA,NA,NA
-"Sinusoid",0.3,"XGBoost","accuracy",1,0.971,NA,NA,NA
-"Rotated axis",0.327249234748937,"XGBoost","accuracy",1,0.972,NA,NA,NA
-"Rotated axis",0.392699081698724,"XGBoost","accuracy",1,0.978,NA,NA,NA
-"Sinusoid",0.4,"XGBoost","accuracy",1,0.97,NA,NA,NA
-"Rotated axis",0.458148928648511,"XGBoost","accuracy",1,0.977,NA,NA,NA
-"Sinusoid",0.5,"XGBoost","accuracy",1,0.97,NA,NA,NA
-"Rotated axis",0.523598775598299,"XGBoost","accuracy",1,0.969,NA,NA,NA
-"Rotated axis",0.589048622548086,"XGBoost","accuracy",1,0.973,NA,NA,NA
-"Sinusoid",0.6,"XGBoost","accuracy",1,0.964,NA,NA,NA
-"Rotated axis",0.654498469497873,"XGBoost","accuracy",1,0.968,NA,NA,NA
-"Sinusoid",0.7,"XGBoost","accuracy",1,0.954,NA,NA,NA
-"Rotated axis",0.719948316447661,"XGBoost","accuracy",1,0.965,NA,NA,NA
-"Rotated axis",0.785398163397448,"XGBoost","accuracy",1,0.951,NA,NA,NA
-"Sinusoid",0.8,"XGBoost","accuracy",1,0.943,NA,NA,NA
-"Sinusoid",0.9,"XGBoost","accuracy",1,0.948,NA,NA,NA
-"Sinusoid",1,"XGBoost","accuracy",1,0.927,NA,NA,NA
-"Rotated axis",0,"AddiVortes","brier",1,0.00936038247637998,NA,NA,NA
-"Sinusoid",0,"AddiVortes","brier",1,0.00320155363520154,NA,NA,NA
-"Rotated axis",0.0654498469497874,"AddiVortes","brier",1,0.00869830641201874,NA,NA,NA
-"Sinusoid",0.1,"AddiVortes","brier",1,0.012496843343588,NA,NA,NA
-"Rotated axis",0.130899693899575,"AddiVortes","brier",1,0.0109067537313578,NA,NA,NA
-"Rotated axis",0.196349540849362,"AddiVortes","brier",1,0.00945510984490711,NA,NA,NA
-"Sinusoid",0.2,"AddiVortes","brier",1,0.0109776296471946,NA,NA,NA
-"Rotated axis",0.261799387799149,"AddiVortes","brier",1,0.00911437180152365,NA,NA,NA
-"Sinusoid",0.3,"AddiVortes","brier",1,0.0118670419082035,NA,NA,NA
-"Rotated axis",0.327249234748937,"AddiVortes","brier",1,0.0107663174444196,NA,NA,NA
-"Rotated axis",0.392699081698724,"AddiVortes","brier",1,0.00791533032002488,NA,NA,NA
-"Sinusoid",0.4,"AddiVortes","brier",1,0.0142867706432686,NA,NA,NA
-"Rotated axis",0.458148928648511,"AddiVortes","brier",1,0.00919126430735945,NA,NA,NA
-"Sinusoid",0.5,"AddiVortes","brier",1,0.0169410134906527,NA,NA,NA
-"Rotated axis",0.523598775598299,"AddiVortes","brier",1,0.00754509556338068,NA,NA,NA
-"Rotated axis",0.589048622548086,"AddiVortes","brier",1,0.00947686190886466,NA,NA,NA
-"Sinusoid",0.6,"AddiVortes","brier",1,0.0148608250792032,NA,NA,NA
-"Rotated axis",0.654498469497873,"AddiVortes","brier",1,0.0112034008712854,NA,NA,NA
-"Sinusoid",0.7,"AddiVortes","brier",1,0.016058106857462,NA,NA,NA
-"Rotated axis",0.719948316447661,"AddiVortes","brier",1,0.0120224508257377,NA,NA,NA
-"Rotated axis",0.785398163397448,"AddiVortes","brier",1,0.0144107732696627,NA,NA,NA
-"Sinusoid",0.8,"AddiVortes","brier",1,0.023697429362714,NA,NA,NA
-"Sinusoid",0.9,"AddiVortes","brier",1,0.0195416883316835,NA,NA,NA
-"Sinusoid",1,"AddiVortes","brier",1,0.0284575966949118,NA,NA,NA
-"Rotated axis",0,"BART","brier",1,0.00538681079724974,NA,NA,NA
-"Sinusoid",0,"BART","brier",1,0.0025296519662367,NA,NA,NA
-"Rotated axis",0.0654498469497874,"BART","brier",1,0.0132231533789646,NA,NA,NA
-"Sinusoid",0.1,"BART","brier",1,0.0208506039045748,NA,NA,NA
-"Rotated axis",0.130899693899575,"BART","brier",1,0.0157193277638228,NA,NA,NA
-"Rotated axis",0.196349540849362,"BART","brier",1,0.0183066795691293,NA,NA,NA
-"Sinusoid",0.2,"BART","brier",1,0.0248601226321793,NA,NA,NA
-"Rotated axis",0.261799387799149,"BART","brier",1,0.024713699857411,NA,NA,NA
-"Sinusoid",0.3,"BART","brier",1,0.0277284492985285,NA,NA,NA
-"Rotated axis",0.327249234748937,"BART","brier",1,0.028195232700568,NA,NA,NA
-"Rotated axis",0.392699081698724,"BART","brier",1,0.0274900816497525,NA,NA,NA
-"Sinusoid",0.4,"BART","brier",1,0.0331461736958352,NA,NA,NA
-"Rotated axis",0.458148928648511,"BART","brier",1,0.0264348646984547,NA,NA,NA
-"Sinusoid",0.5,"BART","brier",1,0.0375637153268331,NA,NA,NA
-"Rotated axis",0.523598775598299,"BART","brier",1,0.031359939467144,NA,NA,NA
-"Rotated axis",0.589048622548086,"BART","brier",1,0.0310504433538519,NA,NA,NA
-"Sinusoid",0.6,"BART","brier",1,0.038392688033828,NA,NA,NA
-"Rotated axis",0.654498469497873,"BART","brier",1,0.0382593871329039,NA,NA,NA
-"Sinusoid",0.7,"BART","brier",1,0.0443677215209733,NA,NA,NA
-"Rotated axis",0.719948316447661,"BART","brier",1,0.0378530922386626,NA,NA,NA
-"Rotated axis",0.785398163397448,"BART","brier",1,0.0406309311509027,NA,NA,NA
-"Sinusoid",0.8,"BART","brier",1,0.0480266644982183,NA,NA,NA
-"Sinusoid",0.9,"BART","brier",1,0.0497903245462415,NA,NA,NA
-"Sinusoid",1,"BART","brier",1,0.0539522019786344,NA,NA,NA
-"Rotated axis",0,"Random forests","brier",1,0.001574168,NA,NA,NA
-"Sinusoid",0,"Random forests","brier",1,0.000456616,NA,NA,NA
-"Rotated axis",0.0654498469497874,"Random forests","brier",1,0.00909478,NA,NA,NA
-"Sinusoid",0.1,"Random forests","brier",1,0.0183936,NA,NA,NA
-"Rotated axis",0.130899693899575,"Random forests","brier",1,0.009207132,NA,NA,NA
-"Rotated axis",0.196349540849362,"Random forests","brier",1,0.014307204,NA,NA,NA
-"Sinusoid",0.2,"Random forests","brier",1,0.0136695,NA,NA,NA
-"Rotated axis",0.261799387799149,"Random forests","brier",1,0.015691872,NA,NA,NA
-"Sinusoid",0.3,"Random forests","brier",1,0.019785072,NA,NA,NA
-"Rotated axis",0.327249234748937,"Random forests","brier",1,0.019360688,NA,NA,NA
-"Rotated axis",0.392699081698724,"Random forests","brier",1,0.017808284,NA,NA,NA
-"Sinusoid",0.4,"Random forests","brier",1,0.02001592,NA,NA,NA
-"Rotated axis",0.458148928648511,"Random forests","brier",1,0.015524264,NA,NA,NA
-"Sinusoid",0.5,"Random forests","brier",1,0.023496928,NA,NA,NA
-"Rotated axis",0.523598775598299,"Random forests","brier",1,0.01868956,NA,NA,NA
-"Rotated axis",0.589048622548086,"Random forests","brier",1,0.017754224,NA,NA,NA
-"Sinusoid",0.6,"Random forests","brier",1,0.02461178,NA,NA,NA
-"Rotated axis",0.654498469497873,"Random forests","brier",1,0.028115192,NA,NA,NA
-"Sinusoid",0.7,"Random forests","brier",1,0.027808668,NA,NA,NA
-"Rotated axis",0.719948316447661,"Random forests","brier",1,0.029806196,NA,NA,NA
-"Rotated axis",0.785398163397448,"Random forests","brier",1,0.039545956,NA,NA,NA
-"Sinusoid",0.8,"Random forests","brier",1,0.035026336,NA,NA,NA
-"Sinusoid",0.9,"Random forests","brier",1,0.033928772,NA,NA,NA
-"Sinusoid",1,"Random forests","brier",1,0.038409364,NA,NA,NA
-"Rotated axis",0,"XGBoost","brier",1,0.00349818319455716,NA,NA,NA
-"Sinusoid",0,"XGBoost","brier",1,0.000288040471219763,NA,NA,NA
-"Rotated axis",0.0654498469497874,"XGBoost","brier",1,0.00972290631198579,NA,NA,NA
-"Sinusoid",0.1,"XGBoost","brier",1,0.0142226567568978,NA,NA,NA
-"Rotated axis",0.130899693899575,"XGBoost","brier",1,0.0103002878875098,NA,NA,NA
-"Rotated axis",0.196349540849362,"XGBoost","brier",1,0.0150511099501332,NA,NA,NA
-"Sinusoid",0.2,"XGBoost","brier",1,0.0149020129059347,NA,NA,NA
-"Rotated axis",0.261799387799149,"XGBoost","brier",1,0.0185887319485064,NA,NA,NA
-"Sinusoid",0.3,"XGBoost","brier",1,0.0172892768647629,NA,NA,NA
-"Rotated axis",0.327249234748937,"XGBoost","brier",1,0.0196644813370649,NA,NA,NA
-"Rotated axis",0.392699081698724,"XGBoost","brier",1,0.0175818873440142,NA,NA,NA
-"Sinusoid",0.4,"XGBoost","brier",1,0.0223753321021324,NA,NA,NA
-"Rotated axis",0.458148928648511,"XGBoost","brier",1,0.0177986279374153,NA,NA,NA
-"Sinusoid",0.5,"XGBoost","brier",1,0.0241706563103998,NA,NA,NA
-"Rotated axis",0.523598775598299,"XGBoost","brier",1,0.0225007382252741,NA,NA,NA
-"Rotated axis",0.589048622548086,"XGBoost","brier",1,0.0195056303761239,NA,NA,NA
-"Sinusoid",0.6,"XGBoost","brier",1,0.0253290156706041,NA,NA,NA
-"Rotated axis",0.654498469497873,"XGBoost","brier",1,0.0264540966900694,NA,NA,NA
-"Sinusoid",0.7,"XGBoost","brier",1,0.0340984278747504,NA,NA,NA
-"Rotated axis",0.719948316447661,"XGBoost","brier",1,0.0290213573749107,NA,NA,NA
-"Rotated axis",0.785398163397448,"XGBoost","brier",1,0.0414968132317852,NA,NA,NA
-"Sinusoid",0.8,"XGBoost","brier",1,0.0394466712397747,NA,NA,NA
-"Sinusoid",0.9,"XGBoost","brier",1,0.0385473400795818,NA,NA,NA
-"Sinusoid",1,"XGBoost","brier",1,0.0479984724717612,NA,NA,NA
-"Rotated axis",0,"AddiVortes","log_loss",1,0.039439684783093,NA,NA,NA
-"Sinusoid",0,"AddiVortes","log_loss",1,0.0159987772084969,NA,NA,NA
-"Rotated axis",0.0654498469497874,"AddiVortes","log_loss",1,0.0389345086924129,NA,NA,NA
-"Sinusoid",0.1,"AddiVortes","log_loss",1,0.04330125081881,NA,NA,NA
-"Rotated axis",0.130899693899575,"AddiVortes","log_loss",1,0.0440192075000504,NA,NA,NA
-"Rotated axis",0.196349540849362,"AddiVortes","log_loss",1,0.041557870719901,NA,NA,NA
-"Sinusoid",0.2,"AddiVortes","log_loss",1,0.0442838005893325,NA,NA,NA
-"Rotated axis",0.261799387799149,"AddiVortes","log_loss",1,0.0389830413671192,NA,NA,NA
-"Sinusoid",0.3,"AddiVortes","log_loss",1,0.0493876778786967,NA,NA,NA
-"Rotated axis",0.327249234748937,"AddiVortes","log_loss",1,0.0453342794730195,NA,NA,NA
-"Rotated axis",0.392699081698724,"AddiVortes","log_loss",1,0.036610930971668,NA,NA,NA
-"Sinusoid",0.4,"AddiVortes","log_loss",1,0.0595580609193434,NA,NA,NA
-"Rotated axis",0.458148928648511,"AddiVortes","log_loss",1,0.0401140230035383,NA,NA,NA
-"Sinusoid",0.5,"AddiVortes","log_loss",1,0.0686404919433475,NA,NA,NA
-"Rotated axis",0.523598775598299,"AddiVortes","log_loss",1,0.0366727977582482,NA,NA,NA
-"Rotated axis",0.589048622548086,"AddiVortes","log_loss",1,0.0418290518249911,NA,NA,NA
-"Sinusoid",0.6,"AddiVortes","log_loss",1,0.0680960068008227,NA,NA,NA
-"Rotated axis",0.654498469497873,"AddiVortes","log_loss",1,0.0505720637678463,NA,NA,NA
-"Sinusoid",0.7,"AddiVortes","log_loss",1,0.0714357605544512,NA,NA,NA
-"Rotated axis",0.719948316447661,"AddiVortes","log_loss",1,0.0507483156685301,NA,NA,NA
-"Rotated axis",0.785398163397448,"AddiVortes","log_loss",1,0.0579037668949333,NA,NA,NA
-"Sinusoid",0.8,"AddiVortes","log_loss",1,0.0934152655009031,NA,NA,NA
-"Sinusoid",0.9,"AddiVortes","log_loss",1,0.0848498790413587,NA,NA,NA
-"Sinusoid",1,"AddiVortes","log_loss",1,0.104433880869115,NA,NA,NA
-"Rotated axis",0,"BART","log_loss",1,0.0360504748133228,NA,NA,NA
-"Sinusoid",0,"BART","log_loss",1,0.0131041461305399,NA,NA,NA
-"Rotated axis",0.0654498469497874,"BART","log_loss",1,0.0584921287191452,NA,NA,NA
-"Sinusoid",0.1,"BART","log_loss",1,0.0682446594775171,NA,NA,NA
-"Rotated axis",0.130899693899575,"BART","log_loss",1,0.0681002097123834,NA,NA,NA
-"Rotated axis",0.196349540849362,"BART","log_loss",1,0.0765571291474821,NA,NA,NA
-"Sinusoid",0.2,"BART","log_loss",1,0.0856454885917455,NA,NA,NA
-"Rotated axis",0.261799387799149,"BART","log_loss",1,0.0967856663557254,NA,NA,NA
-"Sinusoid",0.3,"BART","log_loss",1,0.101881740360084,NA,NA,NA
-"Rotated axis",0.327249234748937,"BART","log_loss",1,0.107118746171628,NA,NA,NA
-"Rotated axis",0.392699081698724,"BART","log_loss",1,0.109006212378881,NA,NA,NA
-"Sinusoid",0.4,"BART","log_loss",1,0.121040174879818,NA,NA,NA
-"Rotated axis",0.458148928648511,"BART","log_loss",1,0.111226213651952,NA,NA,NA
-"Sinusoid",0.5,"BART","log_loss",1,0.13822205123702,NA,NA,NA
-"Rotated axis",0.523598775598299,"BART","log_loss",1,0.122737689962834,NA,NA,NA
-"Rotated axis",0.589048622548086,"BART","log_loss",1,0.123759069704035,NA,NA,NA
-"Sinusoid",0.6,"BART","log_loss",1,0.145615736252192,NA,NA,NA
-"Rotated axis",0.654498469497873,"BART","log_loss",1,0.144619587599399,NA,NA,NA
-"Sinusoid",0.7,"BART","log_loss",1,0.163968109572475,NA,NA,NA
-"Rotated axis",0.719948316447661,"BART","log_loss",1,0.144809697948435,NA,NA,NA
-"Rotated axis",0.785398163397448,"BART","log_loss",1,0.149549427004591,NA,NA,NA
-"Sinusoid",0.8,"BART","log_loss",1,0.175995075762603,NA,NA,NA
-"Sinusoid",0.9,"BART","log_loss",1,0.181851956378635,NA,NA,NA
-"Sinusoid",1,"BART","log_loss",1,0.19090243774986,NA,NA,NA
-"Rotated axis",0,"Random forests","log_loss",1,0.00640726437248921,NA,NA,NA
-"Sinusoid",0,"Random forests","log_loss",1,0.0012173459880631,NA,NA,NA
-"Rotated axis",0.0654498469497874,"Random forests","log_loss",1,0.0288689494141794,NA,NA,NA
-"Sinusoid",0.1,"Random forests","log_loss",1,0.0605887928300542,NA,NA,NA
-"Rotated axis",0.130899693899575,"Random forests","log_loss",1,0.0331591615524573,NA,NA,NA
-"Rotated axis",0.196349540849362,"Random forests","log_loss",1,0.0458510580580274,NA,NA,NA
-"Sinusoid",0.2,"Random forests","log_loss",1,0.0484692041603813,NA,NA,NA
-"Rotated axis",0.261799387799149,"Random forests","log_loss",1,0.0552597012062057,NA,NA,NA
-"Sinusoid",0.3,"Random forests","log_loss",1,0.0967394353288424,NA,NA,NA
-"Rotated axis",0.327249234748937,"Random forests","log_loss",1,0.0632688072621682,NA,NA,NA
-"Rotated axis",0.392699081698724,"Random forests","log_loss",1,0.0600451684722376,NA,NA,NA
-"Sinusoid",0.4,"Random forests","log_loss",1,0.0710153531715172,NA,NA,NA
-"Rotated axis",0.458148928648511,"Random forests","log_loss",1,0.055491804358482,NA,NA,NA
-"Sinusoid",0.5,"Random forests","log_loss",1,0.113810467143542,NA,NA,NA
-"Rotated axis",0.523598775598299,"Random forests","log_loss",1,0.0644694489634258,NA,NA,NA
-"Rotated axis",0.589048622548086,"Random forests","log_loss",1,0.0642549212175848,NA,NA,NA
-"Sinusoid",0.6,"Random forests","log_loss",1,0.0838720871002859,NA,NA,NA
-"Rotated axis",0.654498469497873,"Random forests","log_loss",1,0.090564112040566,NA,NA,NA
-"Sinusoid",0.7,"Random forests","log_loss",1,0.13812986351374,NA,NA,NA
-"Rotated axis",0.719948316447661,"Random forests","log_loss",1,0.0966605128697998,NA,NA,NA
-"Rotated axis",0.785398163397448,"Random forests","log_loss",1,0.129952625396181,NA,NA,NA
-"Sinusoid",0.8,"Random forests","log_loss",1,0.126054796979442,NA,NA,NA
-"Sinusoid",0.9,"Random forests","log_loss",1,0.112687584323315,NA,NA,NA
-"Sinusoid",1,"Random forests","log_loss",1,0.12172351849645,NA,NA,NA
-"Rotated axis",0,"XGBoost","log_loss",1,0.0118353735671075,NA,NA,NA
-"Sinusoid",0,"XGBoost","log_loss",1,0.00281696846234574,NA,NA,NA
-"Rotated axis",0.0654498469497874,"XGBoost","log_loss",1,0.0343101426049774,NA,NA,NA
-"Sinusoid",0.1,"XGBoost","log_loss",1,0.0516232515870934,NA,NA,NA
-"Rotated axis",0.130899693899575,"XGBoost","log_loss",1,0.037541915553873,NA,NA,NA
-"Rotated axis",0.196349540849362,"XGBoost","log_loss",1,0.0510322306690941,NA,NA,NA
-"Sinusoid",0.2,"XGBoost","log_loss",1,0.0503128673972324,NA,NA,NA
-"Rotated axis",0.261799387799149,"XGBoost","log_loss",1,0.0681518548337255,NA,NA,NA
-"Sinusoid",0.3,"XGBoost","log_loss",1,0.0626040735319427,NA,NA,NA
-"Rotated axis",0.327249234748937,"XGBoost","log_loss",1,0.066967164314149,NA,NA,NA
-"Rotated axis",0.392699081698724,"XGBoost","log_loss",1,0.0638788496264545,NA,NA,NA
-"Sinusoid",0.4,"XGBoost","log_loss",1,0.0783442161561046,NA,NA,NA
-"Rotated axis",0.458148928648511,"XGBoost","log_loss",1,0.0661650864971526,NA,NA,NA
-"Sinusoid",0.5,"XGBoost","log_loss",1,0.0912369837079679,NA,NA,NA
-"Rotated axis",0.523598775598299,"XGBoost","log_loss",1,0.0782561501495308,NA,NA,NA
-"Rotated axis",0.589048622548086,"XGBoost","log_loss",1,0.0715404319531447,NA,NA,NA
-"Sinusoid",0.6,"XGBoost","log_loss",1,0.0921798608826672,NA,NA,NA
-"Rotated axis",0.654498469497873,"XGBoost","log_loss",1,0.0932255146042395,NA,NA,NA
-"Sinusoid",0.7,"XGBoost","log_loss",1,0.127473517655072,NA,NA,NA
-"Rotated axis",0.719948316447661,"XGBoost","log_loss",1,0.100949885701531,NA,NA,NA
-"Rotated axis",0.785398163397448,"XGBoost","log_loss",1,0.13859537510223,NA,NA,NA
-"Sinusoid",0.8,"XGBoost","log_loss",1,0.137447710489174,NA,NA,NA
-"Sinusoid",0.9,"XGBoost","log_loss",1,0.134713381054788,NA,NA,NA
-"Sinusoid",1,"XGBoost","log_loss",1,0.156030918233768,NA,NA,NA
+"Sinusoid",0.3,"XGBoost","accuracy",1,0.98,NA,NA,NA
+"Rotated axis",0.327249234748937,"XGBoost","accuracy",1,0.979,NA,NA,NA
+"Rotated axis",0.392699081698724,"XGBoost","accuracy",1,0.972,NA,NA,NA
+"Sinusoid",0.4,"XGBoost","accuracy",1,0.977,NA,NA,NA
+"Rotated axis",0.458148928648511,"XGBoost","accuracy",1,0.974,NA,NA,NA
+"Sinusoid",0.5,"XGBoost","accuracy",1,0.98,NA,NA,NA
+"Rotated axis",0.523598775598299,"XGBoost","accuracy",1,0.979,NA,NA,NA
+"Rotated axis",0.589048622548086,"XGBoost","accuracy",1,0.978,NA,NA,NA
+"Sinusoid",0.6,"XGBoost","accuracy",1,0.968,NA,NA,NA
+"Rotated axis",0.654498469497873,"XGBoost","accuracy",1,0.972,NA,NA,NA
+"Sinusoid",0.7,"XGBoost","accuracy",1,0.957,NA,NA,NA
+"Rotated axis",0.719948316447661,"XGBoost","accuracy",1,0.966,NA,NA,NA
+"Rotated axis",0.785398163397448,"XGBoost","accuracy",1,0.975,NA,NA,NA
+"Sinusoid",0.8,"XGBoost","accuracy",1,0.951,NA,NA,NA
+"Sinusoid",0.9,"XGBoost","accuracy",1,0.96,NA,NA,NA
+"Sinusoid",1,"XGBoost","accuracy",1,0.96,NA,NA,NA
+"Rotated axis",0,"AddiVortes","brier",1,0.00482885879548725,NA,NA,NA
+"Sinusoid",0,"AddiVortes","brier",1,0.000844716134617695,NA,NA,NA
+"Rotated axis",0.0654498469497874,"AddiVortes","brier",1,0.00627797189867671,NA,NA,NA
+"Sinusoid",0.1,"AddiVortes","brier",1,0.00609430339142238,NA,NA,NA
+"Rotated axis",0.130899693899575,"AddiVortes","brier",1,0.00662516242627421,NA,NA,NA
+"Rotated axis",0.196349540849362,"AddiVortes","brier",1,0.0053522929933035,NA,NA,NA
+"Sinusoid",0.2,"AddiVortes","brier",1,0.00765970923905569,NA,NA,NA
+"Rotated axis",0.261799387799149,"AddiVortes","brier",1,0.00683863709374066,NA,NA,NA
+"Sinusoid",0.3,"AddiVortes","brier",1,0.00763681440813073,NA,NA,NA
+"Rotated axis",0.327249234748937,"AddiVortes","brier",1,0.00641318091016361,NA,NA,NA
+"Rotated axis",0.392699081698724,"AddiVortes","brier",1,0.00798375294039331,NA,NA,NA
+"Sinusoid",0.4,"AddiVortes","brier",1,0.00878318349556372,NA,NA,NA
+"Rotated axis",0.458148928648511,"AddiVortes","brier",1,0.00728977845474312,NA,NA,NA
+"Sinusoid",0.5,"AddiVortes","brier",1,0.00724489516222848,NA,NA,NA
+"Rotated axis",0.523598775598299,"AddiVortes","brier",1,0.00559642579980472,NA,NA,NA
+"Rotated axis",0.589048622548086,"AddiVortes","brier",1,0.00750724490965705,NA,NA,NA
+"Sinusoid",0.6,"AddiVortes","brier",1,0.00877488524560422,NA,NA,NA
+"Rotated axis",0.654498469497873,"AddiVortes","brier",1,0.00815023885618682,NA,NA,NA
+"Sinusoid",0.7,"AddiVortes","brier",1,0.014438870413985,NA,NA,NA
+"Rotated axis",0.719948316447661,"AddiVortes","brier",1,0.0101796664208265,NA,NA,NA
+"Rotated axis",0.785398163397448,"AddiVortes","brier",1,0.00743517483270216,NA,NA,NA
+"Sinusoid",0.8,"AddiVortes","brier",1,0.0183485907168846,NA,NA,NA
+"Sinusoid",0.9,"AddiVortes","brier",1,0.0188381858733271,NA,NA,NA
+"Sinusoid",1,"AddiVortes","brier",1,0.0170775842271554,NA,NA,NA
+"Rotated axis",0,"BART","brier",1,0.003932721914185,NA,NA,NA
+"Sinusoid",0,"BART","brier",1,0.000367828806144779,NA,NA,NA
+"Rotated axis",0.0654498469497874,"BART","brier",1,0.00816498579822297,NA,NA,NA
+"Sinusoid",0.1,"BART","brier",1,0.0143459900302192,NA,NA,NA
+"Rotated axis",0.130899693899575,"BART","brier",1,0.0138445284653737,NA,NA,NA
+"Rotated axis",0.196349540849362,"BART","brier",1,0.017533176248038,NA,NA,NA
+"Sinusoid",0.2,"BART","brier",1,0.0176309517448855,NA,NA,NA
+"Rotated axis",0.261799387799149,"BART","brier",1,0.0216893052978039,NA,NA,NA
+"Sinusoid",0.3,"BART","brier",1,0.0229304848112876,NA,NA,NA
+"Rotated axis",0.327249234748937,"BART","brier",1,0.0203768490413549,NA,NA,NA
+"Rotated axis",0.392699081698724,"BART","brier",1,0.0217210711625386,NA,NA,NA
+"Sinusoid",0.4,"BART","brier",1,0.0247055463097479,NA,NA,NA
+"Rotated axis",0.458148928648511,"BART","brier",1,0.0231944661809516,NA,NA,NA
+"Sinusoid",0.5,"BART","brier",1,0.0269812154854123,NA,NA,NA
+"Rotated axis",0.523598775598299,"BART","brier",1,0.0253520137732294,NA,NA,NA
+"Rotated axis",0.589048622548086,"BART","brier",1,0.0232218098683364,NA,NA,NA
+"Sinusoid",0.6,"BART","brier",1,0.0315133585023663,NA,NA,NA
+"Rotated axis",0.654498469497873,"BART","brier",1,0.0280028781362152,NA,NA,NA
+"Sinusoid",0.7,"BART","brier",1,0.0370024760729226,NA,NA,NA
+"Rotated axis",0.719948316447661,"BART","brier",1,0.0293140536617192,NA,NA,NA
+"Rotated axis",0.785398163397448,"BART","brier",1,0.0296300178156585,NA,NA,NA
+"Sinusoid",0.8,"BART","brier",1,0.0394483520186173,NA,NA,NA
+"Sinusoid",0.9,"BART","brier",1,0.0405428986532531,NA,NA,NA
+"Sinusoid",1,"BART","brier",1,0.0400015609640094,NA,NA,NA
+"Rotated axis",0,"Random forests","brier",1,0.000203376,NA,NA,NA
+"Sinusoid",0,"Random forests","brier",1,1.44e-07,NA,NA,NA
+"Rotated axis",0.0654498469497874,"Random forests","brier",1,0.004290016,NA,NA,NA
+"Sinusoid",0.1,"Random forests","brier",1,0.011071144,NA,NA,NA
+"Rotated axis",0.130899693899575,"Random forests","brier",1,0.007858708,NA,NA,NA
+"Rotated axis",0.196349540849362,"Random forests","brier",1,0.008827404,NA,NA,NA
+"Sinusoid",0.2,"Random forests","brier",1,0.0112963,NA,NA,NA
+"Rotated axis",0.261799387799149,"Random forests","brier",1,0.013990128,NA,NA,NA
+"Sinusoid",0.3,"Random forests","brier",1,0.013993536,NA,NA,NA
+"Rotated axis",0.327249234748937,"Random forests","brier",1,0.010253024,NA,NA,NA
+"Rotated axis",0.392699081698724,"Random forests","brier",1,0.01482784,NA,NA,NA
+"Sinusoid",0.4,"Random forests","brier",1,0.015967684,NA,NA,NA
+"Rotated axis",0.458148928648511,"Random forests","brier",1,0.015217868,NA,NA,NA
+"Sinusoid",0.5,"Random forests","brier",1,0.016686128,NA,NA,NA
+"Rotated axis",0.523598775598299,"Random forests","brier",1,0.017067304,NA,NA,NA
+"Rotated axis",0.589048622548086,"Random forests","brier",1,0.014537308,NA,NA,NA
+"Sinusoid",0.6,"Random forests","brier",1,0.028033452,NA,NA,NA
+"Rotated axis",0.654498469497873,"Random forests","brier",1,0.015942364,NA,NA,NA
+"Sinusoid",0.7,"Random forests","brier",1,0.027214128,NA,NA,NA
+"Rotated axis",0.719948316447661,"Random forests","brier",1,0.021599012,NA,NA,NA
+"Rotated axis",0.785398163397448,"Random forests","brier",1,0.017069172,NA,NA,NA
+"Sinusoid",0.8,"Random forests","brier",1,0.0267926,NA,NA,NA
+"Sinusoid",0.9,"Random forests","brier",1,0.026432896,NA,NA,NA
+"Sinusoid",1,"Random forests","brier",1,0.027556836,NA,NA,NA
+"Rotated axis",0,"XGBoost","brier",1,0.000181363745051438,NA,NA,NA
+"Sinusoid",0,"XGBoost","brier",1,9.84253797354756e-07,NA,NA,NA
+"Rotated axis",0.0654498469497874,"XGBoost","brier",1,0.00638533694874442,NA,NA,NA
+"Sinusoid",0.1,"XGBoost","brier",1,0.00934221602257523,NA,NA,NA
+"Rotated axis",0.130899693899575,"XGBoost","brier",1,0.00783489199590728,NA,NA,NA
+"Rotated axis",0.196349540849362,"XGBoost","brier",1,0.0102684001430111,NA,NA,NA
+"Sinusoid",0.2,"XGBoost","brier",1,0.00911798218429592,NA,NA,NA
+"Rotated axis",0.261799387799149,"XGBoost","brier",1,0.0179474578927273,NA,NA,NA
+"Sinusoid",0.3,"XGBoost","brier",1,0.0139991235335188,NA,NA,NA
+"Rotated axis",0.327249234748937,"XGBoost","brier",1,0.014072857301467,NA,NA,NA
+"Rotated axis",0.392699081698724,"XGBoost","brier",1,0.0216990526205755,NA,NA,NA
+"Sinusoid",0.4,"XGBoost","brier",1,0.0169039808404615,NA,NA,NA
+"Rotated axis",0.458148928648511,"XGBoost","brier",1,0.0188059306860254,NA,NA,NA
+"Sinusoid",0.5,"XGBoost","brier",1,0.0166951717338778,NA,NA,NA
+"Rotated axis",0.523598775598299,"XGBoost","brier",1,0.0177837494592941,NA,NA,NA
+"Rotated axis",0.589048622548086,"XGBoost","brier",1,0.0165281439833652,NA,NA,NA
+"Sinusoid",0.6,"XGBoost","brier",1,0.025382203707158,NA,NA,NA
+"Rotated axis",0.654498469497873,"XGBoost","brier",1,0.0217449729474082,NA,NA,NA
+"Sinusoid",0.7,"XGBoost","brier",1,0.0305715106974583,NA,NA,NA
+"Rotated axis",0.719948316447661,"XGBoost","brier",1,0.0254402629006083,NA,NA,NA
+"Rotated axis",0.785398163397448,"XGBoost","brier",1,0.0223063787802831,NA,NA,NA
+"Sinusoid",0.8,"XGBoost","brier",1,0.0337146048565887,NA,NA,NA
+"Sinusoid",0.9,"XGBoost","brier",1,0.0320819979492572,NA,NA,NA
+"Sinusoid",1,"XGBoost","brier",1,0.0302572693582258,NA,NA,NA
+"Rotated axis",0,"AddiVortes","log_loss",1,0.0227738457878661,NA,NA,NA
+"Sinusoid",0,"AddiVortes","log_loss",1,0.0069005438341667,NA,NA,NA
+"Rotated axis",0.0654498469497874,"AddiVortes","log_loss",1,0.0269038850737535,NA,NA,NA
+"Sinusoid",0.1,"AddiVortes","log_loss",1,0.0239279527375118,NA,NA,NA
+"Rotated axis",0.130899693899575,"AddiVortes","log_loss",1,0.0287602646053595,NA,NA,NA
+"Rotated axis",0.196349540849362,"AddiVortes","log_loss",1,0.027252473730162,NA,NA,NA
+"Sinusoid",0.2,"AddiVortes","log_loss",1,0.0297876329018617,NA,NA,NA
+"Rotated axis",0.261799387799149,"AddiVortes","log_loss",1,0.0303083013647037,NA,NA,NA
+"Sinusoid",0.3,"AddiVortes","log_loss",1,0.0319007266717015,NA,NA,NA
+"Rotated axis",0.327249234748937,"AddiVortes","log_loss",1,0.0284333433086439,NA,NA,NA
+"Rotated axis",0.392699081698724,"AddiVortes","log_loss",1,0.0306695061899471,NA,NA,NA
+"Sinusoid",0.4,"AddiVortes","log_loss",1,0.0361545287587328,NA,NA,NA
+"Rotated axis",0.458148928648511,"AddiVortes","log_loss",1,0.0313187434716006,NA,NA,NA
+"Sinusoid",0.5,"AddiVortes","log_loss",1,0.0337018079564809,NA,NA,NA
+"Rotated axis",0.523598775598299,"AddiVortes","log_loss",1,0.0261832478650092,NA,NA,NA
+"Rotated axis",0.589048622548086,"AddiVortes","log_loss",1,0.0292378261808798,NA,NA,NA
+"Sinusoid",0.6,"AddiVortes","log_loss",1,0.0380201920330337,NA,NA,NA
+"Rotated axis",0.654498469497873,"AddiVortes","log_loss",1,0.0323793760538618,NA,NA,NA
+"Sinusoid",0.7,"AddiVortes","log_loss",1,0.0571458866897436,NA,NA,NA
+"Rotated axis",0.719948316447661,"AddiVortes","log_loss",1,0.0380732113997273,NA,NA,NA
+"Rotated axis",0.785398163397448,"AddiVortes","log_loss",1,0.0324032707376238,NA,NA,NA
+"Sinusoid",0.8,"AddiVortes","log_loss",1,0.0664064001776385,NA,NA,NA
+"Sinusoid",0.9,"AddiVortes","log_loss",1,0.0699005886048574,NA,NA,NA
+"Sinusoid",1,"AddiVortes","log_loss",1,0.0650288906875602,NA,NA,NA
+"Rotated axis",0,"BART","log_loss",1,0.0228423546975837,NA,NA,NA
+"Sinusoid",0,"BART","log_loss",1,0.0052868595264654,NA,NA,NA
+"Rotated axis",0.0654498469497874,"BART","log_loss",1,0.0363965076076974,NA,NA,NA
+"Sinusoid",0.1,"BART","log_loss",1,0.0483228542513692,NA,NA,NA
+"Rotated axis",0.130899693899575,"BART","log_loss",1,0.0560108361963028,NA,NA,NA
+"Rotated axis",0.196349540849362,"BART","log_loss",1,0.069453397055189,NA,NA,NA
+"Sinusoid",0.2,"BART","log_loss",1,0.0655438575944235,NA,NA,NA
+"Rotated axis",0.261799387799149,"BART","log_loss",1,0.0817849731737637,NA,NA,NA
+"Sinusoid",0.3,"BART","log_loss",1,0.084395783500651,NA,NA,NA
+"Rotated axis",0.327249234748937,"BART","log_loss",1,0.0811202566570134,NA,NA,NA
+"Rotated axis",0.392699081698724,"BART","log_loss",1,0.0838293454522542,NA,NA,NA
+"Sinusoid",0.4,"BART","log_loss",1,0.0917410845793051,NA,NA,NA
+"Rotated axis",0.458148928648511,"BART","log_loss",1,0.0891654053387239,NA,NA,NA
+"Sinusoid",0.5,"BART","log_loss",1,0.10244203077755,NA,NA,NA
+"Rotated axis",0.523598775598299,"BART","log_loss",1,0.0954952059077734,NA,NA,NA
+"Rotated axis",0.589048622548086,"BART","log_loss",1,0.0927231406852527,NA,NA,NA
+"Sinusoid",0.6,"BART","log_loss",1,0.116836912708503,NA,NA,NA
+"Rotated axis",0.654498469497873,"BART","log_loss",1,0.104522362428087,NA,NA,NA
+"Sinusoid",0.7,"BART","log_loss",1,0.133723756003296,NA,NA,NA
+"Rotated axis",0.719948316447661,"BART","log_loss",1,0.108322651574897,NA,NA,NA
+"Rotated axis",0.785398163397448,"BART","log_loss",1,0.111533237430051,NA,NA,NA
+"Sinusoid",0.8,"BART","log_loss",1,0.140897128072042,NA,NA,NA
+"Sinusoid",0.9,"BART","log_loss",1,0.14559194488296,NA,NA,NA
+"Sinusoid",1,"BART","log_loss",1,0.14460987421071,NA,NA,NA
+"Rotated axis",0,"Random forests","log_loss",1,0.0015490353348924,NA,NA,NA
+"Sinusoid",0,"Random forests","log_loss",1,1.20725812352679e-05,NA,NA,NA
+"Rotated axis",0.0654498469497874,"Random forests","log_loss",1,0.0148595057065089,NA,NA,NA
+"Sinusoid",0.1,"Random forests","log_loss",1,0.0979321133338491,NA,NA,NA
+"Rotated axis",0.130899693899575,"Random forests","log_loss",1,0.0273008935511745,NA,NA,NA
+"Rotated axis",0.196349540849362,"Random forests","log_loss",1,0.0321950243966923,NA,NA,NA
+"Sinusoid",0.2,"Random forests","log_loss",1,0.0388603856058008,NA,NA,NA
+"Rotated axis",0.261799387799149,"Random forests","log_loss",1,0.0483592273915193,NA,NA,NA
+"Sinusoid",0.3,"Random forests","log_loss",1,0.0558362611033255,NA,NA,NA
+"Rotated axis",0.327249234748937,"Random forests","log_loss",1,0.037321393755124,NA,NA,NA
+"Rotated axis",0.392699081698724,"Random forests","log_loss",1,0.0486395493318371,NA,NA,NA
+"Sinusoid",0.4,"Random forests","log_loss",1,0.0585418735981027,NA,NA,NA
+"Rotated axis",0.458148928648511,"Random forests","log_loss",1,0.0487431120190249,NA,NA,NA
+"Sinusoid",0.5,"Random forests","log_loss",1,0.0906080367863108,NA,NA,NA
+"Rotated axis",0.523598775598299,"Random forests","log_loss",1,0.0558695483757001,NA,NA,NA
+"Rotated axis",0.589048622548086,"Random forests","log_loss",1,0.0504050689094107,NA,NA,NA
+"Sinusoid",0.6,"Random forests","log_loss",1,0.0935018427717715,NA,NA,NA
+"Rotated axis",0.654498469497873,"Random forests","log_loss",1,0.0555572703505807,NA,NA,NA
+"Sinusoid",0.7,"Random forests","log_loss",1,0.0896960458805569,NA,NA,NA
+"Rotated axis",0.719948316447661,"Random forests","log_loss",1,0.0702226184197597,NA,NA,NA
+"Rotated axis",0.785398163397448,"Random forests","log_loss",1,0.0609686122191841,NA,NA,NA
+"Sinusoid",0.8,"Random forests","log_loss",1,0.152918576748885,NA,NA,NA
+"Sinusoid",0.9,"Random forests","log_loss",1,0.0875558960410667,NA,NA,NA
+"Sinusoid",1,"Random forests","log_loss",1,0.0884291035917193,NA,NA,NA
+"Rotated axis",0,"XGBoost","log_loss",1,0.00250212141612987,NA,NA,NA
+"Sinusoid",0,"XGBoost","log_loss",1,0.000992563992751072,NA,NA,NA
+"Rotated axis",0.0654498469497874,"XGBoost","log_loss",1,0.0246588456860117,NA,NA,NA
+"Sinusoid",0.1,"XGBoost","log_loss",1,0.0380143967183064,NA,NA,NA
+"Rotated axis",0.130899693899575,"XGBoost","log_loss",1,0.0340529570978896,NA,NA,NA
+"Rotated axis",0.196349540849362,"XGBoost","log_loss",1,0.0409275267047424,NA,NA,NA
+"Sinusoid",0.2,"XGBoost","log_loss",1,0.0346964652054378,NA,NA,NA
+"Rotated axis",0.261799387799149,"XGBoost","log_loss",1,0.0636849300783097,NA,NA,NA
+"Sinusoid",0.3,"XGBoost","log_loss",1,0.0528186452955312,NA,NA,NA
+"Rotated axis",0.327249234748937,"XGBoost","log_loss",1,0.054449011191731,NA,NA,NA
+"Rotated axis",0.392699081698724,"XGBoost","log_loss",1,0.0744403545777978,NA,NA,NA
+"Sinusoid",0.4,"XGBoost","log_loss",1,0.0629955563099563,NA,NA,NA
+"Rotated axis",0.458148928648511,"XGBoost","log_loss",1,0.0670964989825032,NA,NA,NA
+"Sinusoid",0.5,"XGBoost","log_loss",1,0.0661514232312744,NA,NA,NA
+"Rotated axis",0.523598775598299,"XGBoost","log_loss",1,0.0655200839617015,NA,NA,NA
+"Rotated axis",0.589048622548086,"XGBoost","log_loss",1,0.0642576746942233,NA,NA,NA
+"Sinusoid",0.6,"XGBoost","log_loss",1,0.0920430926748596,NA,NA,NA
+"Rotated axis",0.654498469497873,"XGBoost","log_loss",1,0.0789655759342756,NA,NA,NA
+"Sinusoid",0.7,"XGBoost","log_loss",1,0.110116063656664,NA,NA,NA
+"Rotated axis",0.719948316447661,"XGBoost","log_loss",1,0.0905826399167299,NA,NA,NA
+"Rotated axis",0.785398163397448,"XGBoost","log_loss",1,0.0844284081177899,NA,NA,NA
+"Sinusoid",0.8,"XGBoost","log_loss",1,0.121822281476316,NA,NA,NA
+"Sinusoid",0.9,"XGBoost","log_loss",1,0.118070468004841,NA,NA,NA
+"Sinusoid",1,"XGBoost","log_loss",1,0.111765650195483,NA,NA,NA

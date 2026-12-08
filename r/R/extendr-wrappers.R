@@ -100,6 +100,14 @@ core_sampler_new_interval_censored <- function(config_json, x, lower, upper, see
 
 core_sampler_step <- function(sampler, n) .Call(wrap__core_sampler_step, sampler, n)
 
+core_sampler_prediction_start <- function(sampler, x) {
+  invisible(.Call(wrap__core_sampler_prediction_start, sampler, x))
+}
+
+core_prediction_finish <- function(samplers) {
+  .Call(wrap__core_prediction_finish, samplers)
+}
+
 core_samplers_advance <- function(samplers, burn_in, draws, thinning, threads) {
   .Call(wrap__core_samplers_advance, samplers, burn_in, draws, thinning, threads)
 }

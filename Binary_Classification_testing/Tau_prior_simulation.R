@@ -121,7 +121,7 @@ if (!identical(Sys.getenv("THIESSEN_RUN_SINGLE_A", unset = ""), "1")) {
 set.seed(10012001)
 
 n_train <- 1000
-n_test <- 1000
+n_test <- 2000
 P <- 10
 n_chains <- 4L
 available_threads <- parallel::detectCores(logical = FALSE)
@@ -161,9 +161,7 @@ interaction_signal <- function(x, A = 1) {
 
   A * (
     sin(2 * pi * x[, 1]) * (0.5 + x[, 2]) +
-
     2 * (x[, 3] - 0.5) * cos(pi * x[, 4]) +
-
     4 * (x[, 5] - 0.5) * (x[, 6] - 0.5)
   )
 
@@ -673,15 +671,20 @@ trend_colours <- c(
 )
 
 if (!is.null(trend_data) && nrow(trend_data) > 0L) {
-  plot_metric_group <- function(metrics, filename) {
+  plot_metric_group <- function(metrics, filename, models = trend_models,
+                                show_legend = TRUE, show_titles = TRUE,
+                                shared_x_label = FALSE) {
+    plotted_data <- trend_data[trend_data$Model %in% models, , drop = FALSE]
     grDevices::pdf(
       file.path(results_root, filename),
       width = 12,
       height = 4.5
     )
-    par(mfrow = c(1, length(metrics)), mar = c(4, 4, 3, 1))
+    par(mfrow = c(1, length(metrics)),
+        mar = c(if (shared_x_label) 2.5 else 4, 4, 3, 1),
+        oma = c(if (shared_x_label) 2.5 else 0, 0, 0, 0))
     for (metric in metrics) {
-      observed <- trend_data[[metric]]
+      observed <- plotted_data[[metric]]
       y_limits <- range(observed, finite = TRUE)
       if (!all(is.finite(y_limits))) y_limits <- c(0, 1)
       if (diff(y_limits) == 0) {
@@ -692,12 +695,12 @@ if (!is.null(trend_data) && nrow(trend_data) > 0L) {
         NA,
         xlim = range(signal_strengths),
         ylim = y_limits,
-        xlab = "Signal strength A",
+        xlab = if (shared_x_label) "" else "Signal strength A",
         ylab = metric_titles[[metric]],
-        main = metric_titles[[metric]]
+        main = if (show_titles) metric_titles[[metric]] else ""
       )
-      for (model in trend_models) {
-        model_data <- trend_data[trend_data$Model == model, , drop = FALSE]
+      for (model in models) {
+        model_data <- plotted_data[plotted_data$Model == model, , drop = FALSE]
         model_data <- model_data[order(model_data$A), , drop = FALSE]
         if (nrow(model_data)) {
           lines(
@@ -710,11 +713,11 @@ if (!is.null(trend_data) && nrow(trend_data) > 0L) {
           )
         }
       }
-      if (identical(metric, metrics[1L])) {
+      if (show_legend && identical(metric, metrics[1L])) {
         legend(
           "topright",
-          legend = trend_models,
-          col = trend_colours[trend_models],
+          legend = models,
+          col = trend_colours[models],
           lty = 1,
           pch = 19,
           bty = "n",
@@ -722,17 +725,27 @@ if (!is.null(trend_data) && nrow(trend_data) > 0L) {
         )
       }
     }
+    if (shared_x_label) {
+      mtext("Signal strength A", side = 1, outer = TRUE, line = 1)
+    }
     par(mfrow = c(1, 1))
     grDevices::dev.off()
   }
 
   plot_metric_group(
     c("Accuracy", "Balanced_Accuracy", "Macro_F1"),
-    "classification_metrics_by_signal_strength.pdf"
+    "classification_metrics_by_signal_strength.pdf",
+    models = c("Original + intercept", "Adaptive + intercept"),
+    show_legend = FALSE,
+    show_titles = FALSE
   )
   plot_metric_group(
     c("Log_Loss", "Brier", "MSPE"),
-    "probability_metrics_by_signal_strength.pdf"
+    "probability_metrics_by_signal_strength.pdf",
+    models = c("Original + intercept", "Adaptive + intercept"),
+    show_legend = FALSE,
+    show_titles = FALSE,
+    shared_x_label = TRUE
   )
 
   trace_files <- file.path(
@@ -770,6 +783,11 @@ if (!is.null(trend_data) && nrow(trend_data) > 0L) {
   } else {
     NULL
   }
+  if (!is.null(all_tau_traces)) {
+    all_tau_traces <- all_tau_traces[
+      all_tau_traces$Model == "Adaptive + intercept", , drop = FALSE
+    ]
+  }
   if (!is.null(all_tau_traces) && nrow(all_tau_traces)) {
     A_colours <- stats::setNames(
       grDevices::hcl.colors(length(signal_strengths), "Dark 3"),
@@ -796,42 +814,30 @@ if (!is.null(trend_data) && nrow(trend_data) > 0L) {
       xlim = range(all_tau_traces$Iteration),
       ylim = y_limits,
       xlab = "Iteration",
-      ylab = expression("Mean across chains of " * tau^2),
-      main = "Adaptive shrinkage traces across signal strengths"
+      ylab = expression("Mean across chains of " * tau^2)
     )
-    model_lty <- c("Adaptive" = 1, "Adaptive + intercept" = 2)
     for (A in signal_strengths) {
-      for (model in names(model_lty)) {
-        trace <- all_tau_traces[
-          all_tau_traces$A == A & all_tau_traces$Model == model,
-          ,
-          drop = FALSE
-        ]
-        trace <- trace[order(trace$Iteration), , drop = FALSE]
-        if (nrow(trace)) {
-          lines(
-            trace$Iteration,
-            trace$Mean_tau2,
-            col = A_colours[[format(A, trim = TRUE, scientific = FALSE)]],
-            lty = model_lty[[model]],
-            lwd = 1.5
-          )
-        }
+      trace <- all_tau_traces[
+        all_tau_traces$A == A,
+        ,
+        drop = FALSE
+      ]
+      trace <- trace[order(trace$Iteration), , drop = FALSE]
+      if (nrow(trace)) {
+        lines(
+          trace$Iteration,
+          trace$Mean_tau2,
+          col = A_colours[[format(A, trim = TRUE, scientific = FALSE)]],
+          lty = 1,
+          lwd = 1.5
+        )
       }
     }
     legend(
-      "topright",
+      "topleft",
       legend = paste("A =", signal_strengths),
       col = A_colours,
       lty = 1,
-      bty = "n",
-      cex = 0.75
-    )
-    legend(
-      "topleft",
-      legend = names(model_lty),
-      col = "grey25",
-      lty = model_lty,
       bty = "n",
       cex = 0.75
     )
@@ -859,16 +865,19 @@ if (!is.null(trend_data) && nrow(trend_data) > 0L) {
 
 grDevices::pdf(
   file.path(out_dir, "true_vs_estimated_probabilities.pdf"),
-  width = 8,
-  height = 8
+  width = 7,
+  height = 4
 )
 
+layout(matrix(1:2, nrow = 1), widths = c(3.9, 3.1))
 par(
-  mfrow = c(2, 2),
-  mar = c(4, 4, 3, 1)
+  mar = c(2.5, 4, 1, 0.5),
+  oma = c(2.5, 0, 0, 0),
+  pty = "s"
 )
 
-plot_probability_comparison <- function(probability, colour, title) {
+plot_probability_comparison <- function(probability, colour, show_y_axis = TRUE) {
+  par(mar = c(2.5, if (show_y_axis) 4.5 else 0.5, 1, 0.5))
   plot(
     p_true,
     probability,
@@ -877,9 +886,9 @@ plot_probability_comparison <- function(probability, colour, title) {
     col = adjustcolor(colour, alpha.f = 0.25),
     xlim = c(0, 1),
     ylim = c(0, 1),
-    xlab = "True probability",
-    ylab = "Estimated probability",
-    main = title,
+    xlab = "",
+    ylab = if (show_y_axis) "Estimated probability" else "",
+    yaxt = if (show_y_axis) "s" else "n",
     asp = 1
   )
 
@@ -888,25 +897,17 @@ plot_probability_comparison <- function(probability, colour, title) {
 }
 
 plot_probability_comparison(
-  p_original, col_original, "Original"
-)
-
-plot_probability_comparison(
-  p_adaptive, col_adaptive, "Adaptive"
-)
-
-plot_probability_comparison(
   p_original_intercept,
-  col_original_intercept,
-  "Original + intercept"
+  col_original_intercept
 )
 
 plot_probability_comparison(
   p_adaptive_intercept,
   col_adaptive_intercept,
-  "Adaptive + intercept"
+  show_y_axis = FALSE
 )
 
+mtext("True probability", side = 1, outer = TRUE, line = 1)
 par(mfrow = c(1, 1))
 grDevices::dev.off()
 

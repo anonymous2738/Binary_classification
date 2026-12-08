@@ -433,6 +433,61 @@ fn core_sampler_step(sampler: ExternalPtr<SamplerHandle>, n: i32) -> Result<()> 
     Ok(())
 }
 
+#[extendr]
+fn core_sampler_prediction_start(
+    sampler: ExternalPtr<SamplerHandle>,
+    x: RMatrix<f64>,
+) -> Result<()> {
+    sampler
+        .live_mut()?
+        .enable_prediction_only(&design(&x)?)
+        .map_err(core_error)
+}
+
+#[extendr]
+fn core_prediction_finish(samplers: List) -> Result<List> {
+    let handles = samplers
+        .values()
+        .map(ExternalPtr::<SamplerHandle>::try_from)
+        .collect::<Result<Vec<_>>>()?;
+    let mut total: Option<Vec<f64>> = None;
+    let mut draws = 0usize;
+    let mut warnings = Vec::new();
+    for handle in &handles {
+        let sampler = handle.take()?;
+        for warning in sampler.warnings() {
+            let warning = warning.to_string();
+            if !warnings.contains(&warning) {
+                warnings.push(warning);
+            }
+        }
+        let (sums, count) = sampler
+            .prediction_sums()
+            .ok_or_else(|| Error::Other("sampler is not in prediction-only mode".to_string()))?;
+        let result = total.get_or_insert_with(|| vec![0.0; sums.len()]);
+        if result.len() != sums.len() {
+            return Err(Error::Other(
+                "test designs differ between chains".to_string(),
+            ));
+        }
+        for (sum, value) in result.iter_mut().zip(sums) {
+            *sum += value;
+        }
+        draws += count;
+    }
+    if draws == 0 {
+        return Err(Error::Other(
+            "prediction requires at least one draw".to_string(),
+        ));
+    }
+    let mut result =
+        total.ok_or_else(|| Error::Other("prediction requires a chain".to_string()))?;
+    for value in &mut result {
+        *value /= draws as f64;
+    }
+    Ok(list!(probabilities = result, warnings = warnings))
+}
+
 /// Advance every sampler through `burn_in` sweeps and then `draws` kept
 /// draws of `thinning` sweeps each, the samplers spread over at most
 /// `threads` threads.
@@ -589,6 +644,8 @@ extendr_module! {
     fn core_sampler_new_aft;
     fn core_sampler_new_interval_censored;
     fn core_sampler_step;
+    fn core_sampler_prediction_start;
+    fn core_prediction_finish;
     fn core_samplers_advance;
     fn core_sampler_keep;
     fn core_sampler_n_kept;

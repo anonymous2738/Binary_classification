@@ -15,16 +15,22 @@ if (!"estimate_intercept" %in% names(formals(thiessen::probit_outcome))) {
     "restart R, and rerun the script."
   )
 }
+if (!"x_test" %in% names(formals(getS3method(
+  "thiessen", "default", envir = asNamespace("thiessen")
+)))) {
+  stop("This simulation requires a thiessen build with x_test support. ",
+       "Install the current repository version with `R CMD INSTALL r`.")
+}
 
 parse_args <- function(args) {
   settings <- list(
     n_train = 2000L,
     n_test = 1000L,
     replicates = 8L,
-    burn_in = 4000L,
-    draws = 1000L,
+    burn_in = 2500L,
+    draws = 2500L,
     tessellations = 200L,
-    chains = 2L,
+    chains = 4L,
     workers = 16L,
     png = FALSE,
     seed = 2026L,
@@ -78,7 +84,7 @@ parse_args <- function(args) {
     }
   }
   if (settings$chains < 2L) {
-    stop("--chains must be at least 2 for convergence diagnostics.")
+    stop("--chains must be at least 2 for the paired comparison.")
   }
   if (!nzchar(settings$out)) stop("--out must not be empty.")
   settings
@@ -99,7 +105,7 @@ draws <- options$draws
 tessellations <- options$tessellations
 chains <- options$chains
 write_png <- options$png
-prevalences <- c(0.05, 0.10, 0.25, 0.45, 0.50, 0.75, 0.95)
+prevalences <- c(0.05, 0.10, 0.25, 0.45, 0.50, 0.95)
 n_jobs <- n_runs * length(prevalences)
 available_cores <- parallel::detectCores(logical = FALSE)
 if (is.na(available_cores) || available_cores < 1L) available_cores <- 1L
@@ -185,22 +191,18 @@ make_control <- function(estimate_intercept) {
   )
 }
 
-fit_model <- function(training, estimate_intercept, seed = 2026L) {
-  thiessen::thiessen(
+fit_model <- function(training, x_test, estimate_intercept, seed = 2026L) {
+  p <- thiessen::thiessen(
     training$X,
     factor(training$y, levels = c(0, 1),
            labels = c("negative", "positive")),
     control = make_control(estimate_intercept),
     seed = seed,
     chains = chains,
-    threads = fit_threads
+    threads = fit_threads,
+    x_test = x_test
   )
-}
-
-# Binary Probit predictions are the positive-class probabilities.
-positive_probability <- function(fit, X) {
-  p <- predict(fit, newdata = X, type = "mean")
-  if (!is.numeric(p) || !is.null(dim(p)) || length(p) != nrow(X) ||
+  if (!is.numeric(p) || !is.null(dim(p)) || length(p) != nrow(x_test) ||
       any(!is.finite(p)) || any(p < 0 | p > 1)) {
     stop("Invalid positive-class probabilities.")
   }
@@ -243,23 +245,30 @@ classification_metrics <- function(p, y, true_p) {
 # 5. One paired simulation
 # --------------------------------------------------------------
 run_one <- function(target, alpha, replicate, n_train, n_test, P,
-                    data_seed, fit_seed, keep_fits = FALSE) {
+                    data_seed, fit_seed, keep_example = FALSE) {
   set.seed(data_seed)
   training <- sim_interaction(n_train, P, alpha)
   test <- sim_interaction(n_test, P, alpha)
   if (length(unique(training$y)) < 2L) {
     return(list(skipped = TRUE, reason = "Only one training class", scores = NULL))
   }
+  x_test <- test$X
+  if (keep_example) {
+    axis_values <- seq(0, 1, length.out = 100L)
+    coordinates <- expand.grid(x1 = axis_values, x2 = axis_values)
+    x_grid <- matrix(0.5, nrow(coordinates), P,
+                     dimnames = list(NULL, colnames(training$X)))
+    x_grid[, 1:2] <- as.matrix(coordinates)
+    x_test <- rbind(x_test, x_grid)
+  }
   time0 <- system.time({
-    fit0 <- fit_model(training, FALSE, fit_seed)
-    p0 <- positive_probability(fit0, test$X)
+    predictions0 <- fit_model(training, x_test, FALSE, fit_seed)
   })[["elapsed"]]
   time1 <- system.time({
-    fit1 <- fit_model(training, TRUE, fit_seed)
-    p1 <- positive_probability(fit1, test$X)
+    predictions1 <- fit_model(training, x_test, TRUE, fit_seed)
   })[["elapsed"]]
-  intercept_fit_summary <- summary(fit1)
-  intercept_interval <- intercept_fit_summary$intercept_interval
+  p0 <- predictions0[seq_len(n_test)]
+  p1 <- predictions1[seq_len(n_test)]
   probs <- list("AV-Original" = p0, "AV-Intercept" = p1)
   runtimes <- c("AV-Original" = time0, "AV-Intercept" = time1)
   scores <- do.call(rbind, lapply(names(probs), function(model) {
@@ -270,24 +279,12 @@ run_one <- function(target, alpha, replicate, n_train, n_test, P,
                predicted_mean = mean(probs[[model]]), runtime = runtimes[[model]],
                as.list(s), row.names = NULL)
   }))
-  intercept_recovery <- data.frame(
-    replicate = replicate,
-    prevalence = target,
-    true_intercept = alpha,
-    model = models,
-    estimated_intercept = c(0, intercept_fit_summary$intercept_mean),
-    interval_lower = c(NA_real_, unname(intercept_interval[[1L]])),
-    interval_upper = c(NA_real_, unname(intercept_interval[[2L]])),
-    absolute_error = abs(c(0, intercept_fit_summary$intercept_mean) - alpha),
-    covered = c(NA, alpha >= intercept_interval[[1L]] &&
-      alpha <= intercept_interval[[2L]]),
-    row.names = NULL
-  )
   ans <- list(skipped = FALSE, scores = scores)
-  ans$intercept_recovery <- intercept_recovery
-  if (keep_fits) {
+  if (keep_example) {
     ans$training <- training; ans$test <- test; ans$probs <- probs
-    ans$fits <- list("AV-Original" = fit0, "AV-Intercept" = fit1)
+    grid_indices <- n_test + seq_len(nrow(x_grid))
+    ans$grid_probs <- list("AV-Original" = predictions0[grid_indices],
+                           "AV-Intercept" = predictions1[grid_indices])
   }
   ans
 }
@@ -304,7 +301,7 @@ jobs$fit_seed <- options$seed + seq_len(nrow(jobs)) - 1L
 run_job <- function(i) {
   j <- jobs[i, ]
   run_one(j$target, j$alpha, j$replicate, n_train, n_test, P,
-          j$data_seed, j$fit_seed, keep_fits = j$replicate == 1L)
+          j$data_seed, j$fit_seed, keep_example = j$replicate == 1L)
 }
 
 run_simulations <- function(n_workers) {
@@ -321,7 +318,7 @@ run_simulations <- function(n_workers) {
   parallel::clusterExport(cl, c("jobs", "n_train", "n_test", "P",
     "burn_in", "draws", "tessellations", "chains", "fit_threads", "models", "run_job",
     "run_one", "fit_model", "make_control", "sim_interaction", "interaction_signal",
-    "interaction_probabilities", "positive_probability", "classification_metrics"),
+    "interaction_probabilities", "classification_metrics"),
     envir = environment(run_job))
   parallel::clusterEvalQ(cl, library(thiessen))
   results <- vector("list", nrow(jobs))
@@ -357,15 +354,6 @@ simulation_scores <- do.call(rbind, lapply(simulation_results[!skipped], `[[`, "
 if (is.null(simulation_scores)) stop("No valid paired runs.")
 write.csv(simulation_scores, file.path(out_dir, "simulation_scores.csv"), row.names = FALSE)
 saveRDS(simulation_scores, file.path(out_dir, "simulation_scores.rds"))
-intercept_recovery <- do.call(rbind, lapply(
-  simulation_results[!skipped], `[[`, "intercept_recovery"
-))
-write.csv(
-  intercept_recovery,
-  file.path(out_dir, "intercept_recovery_by_replicate.csv"),
-  row.names = FALSE
-)
-
 examples <- vector("list", length(prevalences))
 for (scenario in seq_along(prevalences)) {
   valid_indices <- which(jobs$scenario == scenario & !skipped)
@@ -374,13 +362,13 @@ for (scenario in seq_along(prevalences)) {
   }
   example_index <- valid_indices[[1L]]
   example <- simulation_results[[example_index]]
-  if (is.null(example$fits)) {
+  if (is.null(example$grid_probs)) {
     j <- jobs[example_index, ]
     example <- run_one(j$target, j$alpha, j$replicate, n_train, n_test, P,
-                       j$data_seed, j$fit_seed, keep_fits = TRUE)
+                       j$data_seed, j$fit_seed, keep_example = TRUE)
   }
-  if (example$skipped || is.null(example$fits)) {
-    stop("Could not retain an illustrative fit for prevalence ",
+  if (example$skipped || is.null(example$grid_probs)) {
+    stop("Could not retain illustrative predictions for prevalence ",
          prevalences[[scenario]], ".")
   }
   examples[[scenario]] <- example
@@ -415,8 +403,8 @@ X_grid <- matrix(0.5, nrow(coordinates), P,
                  dimnames = list(NULL, colnames(example$training$X)))
 X_grid[, 1:2] <- as.matrix(coordinates)
 grid_truth <- interaction_probabilities(X_grid, example$training$alpha)
-grid_p0 <- positive_probability(example$fits[[models[1]]], X_grid)
-grid_p1 <- positive_probability(example$fits[[models[2]]], X_grid)
+grid_p0 <- example$grid_probs[[models[1]]]
+grid_p1 <- example$grid_probs[[models[2]]]
 surfaces <- list("True probability" = grid_truth, "No intercept" = grid_p0,
                  "Estimated intercept" = grid_p1)
 error_gain <- abs(grid_p0-grid_truth) - abs(grid_p1-grid_truth)
@@ -483,14 +471,17 @@ save_example_plot("03_reliability", function() {
 
 # Figure 4: true versus estimated probabilities
 save_example_plot("04_true_vs_estimated", function() {
-  par(mfrow = c(1, 2), mar = c(4, 4, 3, 1))
+  par(mfrow = c(1, 2), oma = c(2.5, 0, 0, 0))
   lim <- min(1, max(0.1, ceiling(10*max(c(example$test$probabilities, unlist(example$probs))))/10))
   for (model in models) {
+    par(mar = c(2.5, if (model == models[1]) 4.5 else 3.2, 1, 0.5))
     plot(example$test$probabilities, example$probs[[model]], pch = 16, cex = 0.5,
          col = adjustcolor(cols[[model]], 0.35), xlim = c(0, lim), ylim = c(0, lim), asp = 1,
-         xlab = "True probability", ylab = "Estimated probability", main = model)
+         xlab = "",
+         ylab = if (model == models[1]) "Estimated probability" else "")
     abline(0, 1, lty = 2)
   }
+  mtext("True probability", side = 1, outer = TRUE, line = 1)
 })
 }
 
@@ -561,15 +552,18 @@ paired <- do.call(rbind, lapply(names(metric_labels), paired_differences))
 write.csv(paired, file.path(out_dir, "paired_differences.csv"), row.names = FALSE)
 
 save_simulation_plot("08_paired_probability_improvement", function() {
-  par(mfrow = c(1, 3), mar = c(4, 4, 3, 1))
+  par(mfrow = c(1, 3), mar = c(2.4, 3.5, 3, 0.5), oma = c(3, 0, 0, 0))
   for (metric in c("log_loss", "brier", "mspe")) {
+    par(mar = c(2.5, if (metric == "log_loss") 5 else 3.5, 3, 0.5))
     d <- paired[paired$metric == metric, ]
     groups <- lapply(prevalences, function(p) d$gain[d$prevalence == p])
     names(groups) <- paste0(100*prevalences, "%")
     boxplot(groups, col = "wheat", outline = TRUE, ylim = range(c(-1e-10, 1e-10, unlist(groups)), na.rm = TRUE),
-            xlab = "Target positive prevalence", ylab = "Original - intercept", main = metric_labels[[metric]])
+            xlab = "", ylab = if (metric == "log_loss") "Original - intercept" else "",
+            main = metric_labels[[metric]])
     abline(h = 0, lty = 2, col = "grey40")
   }
+  mtext("Target positive prevalence", side = 1, outer = TRUE, line = 1)
 }, width = 12, height = 4.5)
 
 save_simulation_plot("09_prevalence_recovery", function() {
@@ -606,86 +600,6 @@ save_example_plot("10_risk_coverage", function() {
   legend("topleft", models, col = cols, lty = 1, bty = "n")
 }, width = 6, height = 4.5)
 
-# --------------------------------------------------------------
-# 9. Optional posterior credible-interval diagnostics
-# --------------------------------------------------------------
-# For a binary Probit fit, `type = "draws"` returns one probability draw
-# per row and test observation per column.
-positive_draws <- function(fit, newdata) {
-  d <- predict(fit, newdata = newdata, type = "draws")
-  if (!is.matrix(d) || ncol(d) != nrow(newdata) || nrow(d) < 2L ||
-      any(!is.finite(d)) || any(d < 0 | d > 1)) {
-    stop("Unexpected binary probability-draw format.")
-  }
-  d
-}
-
-posterior_diagnostics <- function() {
-  set.seed(810L)
-  ids <- sample.int(nrow(example$test$X), min(1000L, nrow(example$test$X)))
-  X <- example$test$X[ids, , drop = FALSE]
-  truth <- example$test$probabilities[ids]
-  nominal <- c(0.5, 0.8, 0.9, 0.95)
-  quantile_probs <- c((1 - nominal) / 2, (1 + nominal) / 2)
-  k <- order(truth)[unique(round(seq(1, length(truth), length.out = 24L)))]
-  diagnostic_data <- lapply(models, function(model) {
-    posterior_draws <- positive_draws(example$fits[[model]], newdata = X)
-    bounds <- apply(
-      posterior_draws, 2, quantile, probs = quantile_probs, names = FALSE
-    )
-    coverage <- do.call(rbind, lapply(seq_along(nominal), function(i) {
-      lower <- bounds[i, ]
-      upper <- bounds[i + length(nominal), ]
-      data.frame(
-        model = model, nominal = nominal[i],
-        coverage = mean(truth >= lower & truth <= upper),
-        width = mean(upper - lower)
-      )
-    }))
-    list(coverage = coverage, draws = posterior_draws[, k, drop = FALSE])
-  })
-  coverage <- do.call(rbind, lapply(diagnostic_data, `[[`, "coverage"))
-  selected_draws <- setNames(
-    lapply(diagnostic_data, `[[`, "draws"), models
-  )
-  rm(diagnostic_data)
-  invisible(gc())
-  write.csv(
-    coverage,
-    file.path(out_dir, paste0(prefix, "_example_interval_coverage.csv")),
-    row.names = FALSE
-  )
-  save_example_plot("11_credible_interval_coverage", function() {
-    par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
-    for (metric in c("coverage", "width")) {
-      plot(NA, xlim = c(0.5, 0.95), ylim = if (metric == "coverage") c(0,1) else range(c(0,coverage$width)),
-           xlab = "Nominal credible level", ylab = if (metric == "coverage") "Pointwise coverage" else "Mean interval width")
-      if (metric == "coverage") abline(0, 1, lty = 2)
-      for (model in models) {
-        d <- coverage[coverage$model == model, ]
-        lines(d$nominal, d[[metric]], col = cols[[model]], lwd = 2, type = "b", pch = 19)
-      }
-      legend("topleft", models, col = cols, lty = 1, pch = 19, bty = "n", cex = 0.75)
-    }
-  })
-  # Predetermined quantiles of true probability, not selected by model error.
-  save_example_plot("12_credible_intervals", function() {
-    par(mar = c(4, 4, 2, 1))
-    plot(seq_along(k), truth[k], ylim = c(0,1), pch = 4, xlab = "Test observations ordered by true probability", ylab = "Positive-class probability")
-    for (i in seq_along(models)) {
-      model <- models[i]; d <- selected_draws[[model]]
-      b <- apply(d, 2, quantile, probs = c(0.025, 0.975), names = FALSE)
-      x <- seq_along(k) + c(-0.15,0.15)[i]
-      segments(x, b[1,], x, b[2,], col = cols[[model]], lwd = 2)
-      points(x, colMeans(d), pch = 19, col = cols[[model]])
-    }
-    points(seq_along(k), truth[k], pch = 4)
-    legend("topleft", c(models, "True probability"), col = c(cols, "black"), pch = c(19,19,4), bty = "n")
-  }, width = 9, height = 5)
-}
-tryCatch(posterior_diagnostics(), error = function(e) {
-  warning("Optional posterior interval plots skipped: ", conditionMessage(e))
-})
 }
 
 for (scenario in seq_along(examples)) {
@@ -697,8 +611,6 @@ for (scenario in seq_along(examples)) {
   ))
   save_example_plots(example, prevalence_tag)
   save_example_diagnostics(example, prevalence_tag)
-  examples[[scenario]]$fits <- NULL
-  invisible(gc())
 }
 
 # --------------------------------------------------------------
@@ -724,81 +636,7 @@ paired_summary <- do.call(rbind, lapply(prevalences, function(p) {
 }))
 write.csv(average_scores, file.path(out_dir, "average_scores.csv"), row.names = FALSE)
 write.csv(paired_summary, file.path(out_dir, "paired_summary.csv"), row.names = FALSE)
-intercept_recovery_summary <- do.call(rbind, lapply(prevalences, function(p) {
-  do.call(rbind, lapply(models, function(model) {
-    d <- intercept_recovery[
-      intercept_recovery$prevalence == p & intercept_recovery$model == model,
-    ]
-    estimated <- model == "AV-Intercept"
-    estimates <- d$estimated_intercept
-    data.frame(
-      prevalence = p,
-      model = model,
-      n_replicates = nrow(d),
-      true_intercept = unique(d$true_intercept)[[1L]],
-      mean_estimate = mean(estimates),
-      estimate_se = if (length(estimates) > 1L) sd(estimates) / sqrt(length(estimates)) else NA_real_,
-      bias = mean(estimates - d$true_intercept),
-      mean_absolute_error = mean(d$absolute_error),
-      interval_coverage = if (estimated) mean(d$covered) else NA_real_,
-      mean_interval_width = if (estimated) {
-        mean(d$interval_upper - d$interval_lower)
-      } else {
-        NA_real_
-      },
-      row.names = NULL
-    )
-  }))
-}))
-write.csv(
-  intercept_recovery_summary,
-  file.path(out_dir, "intercept_recovery_summary.csv"),
-  row.names = FALSE
-)
-save_simulation_plot("13_intercept_recovery", function() {
-  par(mfrow = c(1, 2), mar = c(4, 4, 3, 1))
-  x <- seq_along(prevalences)
-  truth <- intercept_recovery_summary[
-    intercept_recovery_summary$model == models[1], "true_intercept"
-  ]
-  estimates <- lapply(models, function(model) {
-    intercept_recovery_summary[intercept_recovery_summary$model == model, ]
-  })
-  y_values <- c(truth, unlist(lapply(estimates, function(d) {
-    c(d$mean_estimate - 1.96 * d$estimate_se,
-      d$mean_estimate + 1.96 * d$estimate_se)
-  })))
-  plot(NA, xlim = c(0.7, length(x) + 0.3), ylim = range(y_values, finite = TRUE),
-       xaxt = "n", xlab = "Target positive prevalence", ylab = "Probit intercept",
-       main = "Mean recovery across replicates")
-  axis(1, x, paste0(100 * prevalences, "%"))
-  lines(x, truth, lty = 2, lwd = 2, col = "black")
-  for (i in seq_along(models)) {
-    d <- estimates[[i]]
-    offset <- c(-0.06, 0.06)[i]
-    points(x + offset, d$mean_estimate, type = "b", pch = 19,
-           lwd = 2, col = cols[[models[i]]])
-    ok <- is.finite(d$estimate_se)
-    if (any(ok)) {
-      arrows(x[ok] + offset, d$mean_estimate[ok] - 1.96 * d$estimate_se[ok],
-             x[ok] + offset, d$mean_estimate[ok] + 1.96 * d$estimate_se[ok],
-             angle = 90, code = 3, length = 0.04, col = cols[[models[i]]])
-    }
-  }
-  legend("topleft", c(models, "True intercept"), col = c(cols, "black"),
-         lty = c(1, 1, 2), pch = c(19, 19, NA), bty = "n", cex = 0.75)
-
-  coverage <- intercept_recovery_summary[
-    intercept_recovery_summary$model == "AV-Intercept", ]
-  plot(x, coverage$interval_coverage, type = "b", pch = 19, lwd = 2,
-       col = cols[["AV-Intercept"]], ylim = c(0, 1), xaxt = "n",
-       xlab = "Target positive prevalence", ylab = "Coverage",
-       main = "95% intercept interval coverage")
-  axis(1, x, paste0(100 * prevalences, "%"))
-  abline(h = 0.95, lty = 2, col = "black")
-})
 print(average_scores, row.names = FALSE)
 print(paired_summary[paired_summary$metric %in% c("log_loss", "brier", "mspe"), ], row.names = FALSE)
-print(intercept_recovery_summary, row.names = FALSE)
 writeLines(capture.output(sessionInfo()), file.path(out_dir, "session_info.txt"))
 cat("\nResults saved to:", normalizePath(out_dir), "\n")

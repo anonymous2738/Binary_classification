@@ -1,5 +1,18 @@
 # Binary AddiVortes simulation studies
 
+`Rotated_axis_Sin_simulation.R` saves accuracy, balanced accuracy, Brier
+score, probability MSPE, and log-loss curves for both simulations to
+`Binary_Rotated_Sinusoid_Results/`, as PDF and PNG files. The scores and
+their summaries are also saved as CSV files. Because the generating labels
+are deterministic, the true probabilities are 0 or 1, so MSPE and Brier
+score are identical in these simulations.
+The script runs up to four settings concurrently by default and divides
+available physical cores between workers for the AddiVortes chains. Change
+`n_workers_requested` near the top of the script to adjust concurrency; use
+`1` for sequential settings. More workers require more memory.
+AddiVortes uses `x_test` prediction-only mode for test and heatmap points;
+it does not retain fitted tessellation draws or convergence diagnostics.
+
 `run_simulations.R` reproduces the two synthetic binary-classification
 experiments from Section 4 of the Binary AddiVortes paper with the `thiessen`
 probit classifier. Each setting draws independent training and test samples
@@ -36,19 +49,17 @@ Rscript Binary_Classification_testing/run_simulations.R \
 ## Intercept and class-imbalance comparison
 
 `run_intercept_simulation.R` compares the zero-intercept and estimated-
-intercept probit models in paired runs at 5%, 10%, 25%, 45%, 50%, 75%, and
-95% target
-positive prevalence. The default runs 8 replicates per prevalence and
-reports held-out predictive scores as well as recovery and interval coverage
-for the true intercept. Its signal is the simple mean-zero function
+intercept probit models in paired runs at 5%, 10%, 25%, 45%, 50%, and 95%
+target positive prevalence. The default runs 8 replicates per prevalence and
+reports held-out predictive scores. Its signal is the simple mean-zero function
 `0.25 sin(2 pi X1) + 0.2 (X2 - 0.5)`; the intercept is calibrated for each
 prevalence. Outputs default to `Binary_Intercept_Simple_Revised_Results/`
-and include per-replicate paired metrics and intercept-recovery CSVs, summary
+and include per-replicate paired metrics, summary
 tables, and comparison plots. Example heat maps, reliability plots,
-probability comparisons, risk-coverage plots, and posterior diagnostics are
+probability comparisons, and risk-coverage plots are
 saved separately for each prevalence, with filenames prefixed
 `prevalence_05`, `prevalence_10`, `prevalence_25`, `prevalence_45`,
-`prevalence_50`, `prevalence_75`, or `prevalence_95`.
+`prevalence_50`, or `prevalence_95`.
 Aggregate metric plots compare all prevalences together. Both model variants
 use adaptive global shrinkage for cell means (`tau^2`) and an intercept prior
 standard deviation of 3 for the estimated-intercept fit. Runs request up to
@@ -84,7 +95,48 @@ Rscript Binary_Classification_testing/run_intercept_simulation.R \
 `--n` sets both training and test sample sizes; use `--n-train` and
 `--n-test` to set them separately. At least two chains are required. Increase
 replicates and posterior draws for stable comparisons; the quick settings
-are only for checking the pipeline.
+are only for checking the pipeline. Fits use `x_test` to compute posterior mean
+probabilities without retaining tessellation draws. Intercept recovery,
+credible intervals, and convergence diagnostics are therefore unavailable.
+Illustrative runs predict both test observations and a 10,000-point plotting
+grid, so their recorded runtimes include more prediction work than other runs.
+Use a fresh output directory to avoid confusing old diagnostic files with the
+current results.
+
+## Real-world benchmark
+
+`Real_world_benchmarking.R` uses Thiessen's binary-probit prediction-only
+mode: it averages predictions for the test rows during sampling without
+retaining posterior tessellation draws. The benchmark saves scores and
+hyperparameters, not fitted models. Reinstall the current local package
+with `THIESSEN_EXPERIMENTAL=1 R CMD INSTALL r` before running it; this mode
+does not provide convergence diagnostics or predictions at additional rows.
+After each dataset's results are checkpointed, the script removes that entry
+from `benchmark_datasets` (including a supplied list), clears its worker
+copies, and requests garbage collection. Other references to the data can
+keep it in memory.
+Each run saves its checkpoint and 6 by 5.5 inch PDFs in a new directory under
+`Binary_Classification_Real_World_Results/`. The relative accuracy and
+balanced-accuracy plots share one PDF, and relative log loss and Brier score
+share another; relative ROC AUC and mean accuracy have separate PDFs.
+Relative accuracy uses the same methods and labels as the other relative plots.
+When plotting results already in an R session, run the output-directory setup
+immediately above `save_boxplots()` before the plot-saving calls. It creates a
+new run directory if needed and leaves any existing checkpoint in place.
+The relative log-loss box plot divides each method's mean log loss by the
+dataset's mean across the plotted methods; lower is better. It excludes
+`Thiessen_No_Intercept_Tau` from the plot and its denominator, but retains it
+in the benchmark and other results. The plot labels `Thiessen_No_Intercept`
+as AV-Std, `Thiessen_Intercept_Tau` as AV-Tau, dbarts as BART, and
+RandomForest as RF.
+The relative balanced-accuracy plot uses the same methods and labels, dividing
+each method's mean balanced accuracy by the dataset mean across those methods;
+higher is better.
+The relative Brier-score plot uses the same methods, labels, and per-dataset
+normalization; lower is better.
+The benchmark also records binary ROC AUC, using the second response level as
+the positive class. Its relative AUC plot uses the same methods, labels, and
+per-dataset normalization; higher is better.
 
 ## Simple intercept performance check
 

@@ -8,10 +8,12 @@ if (!requireNamespace("thiessen", quietly = TRUE)) {
 
 if (!"probit_outcome" %in% getNamespaceExports("thiessen") ||
     !all(c("estimate_intercept", "adaptive_shrinkage") %in%
-         names(formals(thiessen::probit_outcome)))) {
+         names(formals(thiessen::probit_outcome))) ||
+    !"x_test" %in% names(formals(getS3method("thiessen", "default",
+                                             envir = asNamespace("thiessen"))))) {
   stop(
     "The installed thiessen package lacks binary probit intercept or adaptive ",
-    "shrinkage support; install the current local source.",
+    "shrinkage or prediction-only support; install the current local source.",
     call. = FALSE
   )
 }
@@ -35,8 +37,17 @@ num_cores <- as.integer(Sys.getenv(
 num_iterations <- 4L
 cv_folds <- 5L
 
-# A new checkpoint file is created for each run; change this path if desired.
-results_file <- tempfile("classification_benchmark_", tmpdir = getwd(), fileext = ".rds")
+# Each run gets its own output directory to avoid overwriting earlier results.
+results_root <- file.path(getwd(), "Binary_Classification_Real_World_Results")
+if (!dir.exists(results_root) &&
+    !dir.create(results_root, recursive = TRUE, showWarnings = FALSE)) {
+  stop("Could not create results directory: ", results_root, call. = FALSE)
+}
+results_dir <- tempfile("run_", tmpdir = results_root)
+if (!dir.create(results_dir, showWarnings = FALSE)) {
+  stop("Could not create run directory: ", results_dir, call. = FALSE)
+}
+results_file <- file.path(results_dir, "classification_benchmark.rds")
 
 # MCMC settings: burn-in and retained draws are per chain.
 # CV uses one chain; final chains run within each parallel train/test job.
@@ -93,7 +104,7 @@ study_grids <- list(
       tessellations = c(50L, 200L), omega = c(1, 3),
       lambda_c = c(3, 5), sigma_c = 0.8
     ),
-    data.frame(a_tau = c(2, 2, 3), b_tau = c(0.5, 1, 1)),
+    data.frame(a_tau = c(2, 2, 2), b_tau = c(100, 9, 1)),
     by = NULL, sort = FALSE
   ),
   dbarts = expand.grid(
@@ -179,6 +190,9 @@ split_dataset <- function(dataset, name, seed, quiet = FALSE) {
 score_probabilities <- function(probabilities, truth, method) {
   probabilities <- as.matrix(probabilities)
   n_classes <- nlevels(truth)
+  if (n_classes != 2L) {
+    stop("AUC requires exactly two response classes.", call. = FALSE)
+  }
   if (nrow(probabilities) != length(truth) ||
       ncol(probabilities) != n_classes ||
       any(!is.finite(probabilities)) ||
@@ -187,6 +201,7 @@ score_probabilities <- function(probabilities, truth, method) {
     stop(method, " returned invalid class probabilities.", call. = FALSE)
   }
 
+  positive_probability <- probabilities[, 2L]
   probabilities <- pmax(probabilities, 1e-15)
   probabilities <- probabilities / rowSums(probabilities)
   predicted <- max.col(probabilities, ties.method = "first")
@@ -210,13 +225,19 @@ score_probabilities <- function(probabilities, truth, method) {
   observed_probability <- probabilities[cbind(seq_along(truth_code), truth_code)]
   one_hot <- matrix(0, nrow(probabilities), n_classes)
   one_hot[cbind(seq_along(truth_code), truth_code)] <- 1
+  positive <- truth_code == 2L
+  n_positive <- sum(positive)
+  n_negative <- sum(!positive)
+  auc <- (sum(rank(positive_probability, ties.method = "average")[positive]) -
+            n_positive * (n_positive + 1) / 2) / (n_positive * n_negative)
   c(
     accuracy = mean(predicted == truth_code),
     balanced_accuracy = mean(recalls),
     macro_precision = mean(precisions),
     macro_f1 = mean(f1),
     log_loss = -mean(log(observed_probability)),
-    brier_score = mean(rowSums((probabilities - one_hot)^2))
+    brier_score = mean(rowSums((probabilities - one_hot)^2)),
+    auc = auc
   )
 }
 
@@ -255,10 +276,11 @@ fit_thiessen <- function(data, seed, parameters = NULL, cv = FALSE,
       control = control,
       seed = seed,
       chains = if (cv) 1L else thiessen_chains,
-      threads = if (cv || parallel_worker) 1L else getOption("mc.cores", 1L)
+      threads = if (cv || parallel_worker) 1L else getOption("mc.cores", 1L),
+      x_test = data$x_test
     )
   }
-  fit <- if (cv || parallel_worker) {
+  probability <- if (cv || parallel_worker) {
     fit_model()
   } else {
     progressr::with_progress(
@@ -267,7 +289,6 @@ fit_thiessen <- function(data, seed, parameters = NULL, cv = FALSE,
       enable = TRUE
     )
   }
-  probability <- predict(fit, newdata = data$x_test, type = "mean")
   probabilities <- cbind(1 - probability, probability)
   colnames(probabilities) <- data$class_levels
   probabilities[, data$class_levels, drop = FALSE]
@@ -334,7 +355,10 @@ fit_dbarts <- function(data, seed, parameters = NULL, cv = FALSE,
   probability <- colMeans(stats::pnorm(latent_draws))
   probabilities <- cbind(1 - probability, probability)
   colnames(probabilities) <- data$class_levels
-  probabilities
+  result <- probabilities
+  rm(fit, latent_draws, probability, probabilities)
+  gc()
+  result
 }
 
 fit_random_forest <- function(data, seed, parameters = NULL, cv = FALSE,
@@ -367,7 +391,10 @@ fit_random_forest <- function(data, seed, parameters = NULL, cv = FALSE,
     fit, data = test,
     num.threads = if (cv || parallel_worker) 1L else NULL
   )$predictions
-  probabilities[, data$class_levels, drop = FALSE]
+  result <- probabilities[, data$class_levels, drop = FALSE]
+  rm(fit, train, test, probabilities)
+  gc()
+  result
 }
 
 fit_svm <- function(data, seed, parameters = NULL, cv = FALSE,
@@ -415,7 +442,10 @@ fit_xgboost <- function(data, seed, parameters = NULL, cv = FALSE,
   }
   probabilities <- cbind(1 - raw, raw)
   colnames(probabilities) <- data$class_levels
-  probabilities
+  result <- probabilities
+  rm(fit, raw, probabilities)
+  gc()
+  result
 }
 
 # Folds are built from the outer training set only, with every class in each fold.
@@ -841,7 +871,8 @@ tryCatch({
             macro_precision = unname(scores["macro_precision"]),
             macro_f1 = unname(scores["macro_f1"]),
             log_loss = unname(scores["log_loss"]),
-            brier_score = unname(scores["brier_score"])
+            brier_score = unname(scores["brier_score"]),
+            auc = unname(scores["auc"])
           )
           list(results = result, prevalence = prevalence)
         }, error = function(error) {
@@ -855,12 +886,6 @@ tryCatch({
       gc()
     }))
     parallel::clusterCall(cluster, gc)
-    # Release completed input data loaded by this script; preserve caller-owned lists.
-    if (benchmark_datasets_loaded_here) {
-      benchmark_datasets[[dataset_name]] <- NULL
-    }
-    rm(dataset, data)
-    invisible(gc())
     dataset_results <- do.call(rbind, lapply(runs, `[[`, "results"))
     result_rows[[dataset_name]] <- dataset_results
     prevalence_rows[[dataset_name]] <- do.call(
@@ -882,6 +907,8 @@ tryCatch({
         sd_log_loss = stats::sd(rows$log_loss),
         mean_brier_score = mean(rows$brier_score),
         sd_brier_score = stats::sd(rows$brier_score),
+        mean_auc = mean(rows$auc),
+        sd_auc = stats::sd(rows$auc),
         mean_fit_predict_seconds = mean(rows$fit_predict_seconds),
         total_fit_predict_seconds = sum(rows$fit_predict_seconds)
       )
@@ -921,6 +948,10 @@ tryCatch({
     }, finally = {
       if (file.exists(checkpoint_temp)) unlink(checkpoint_temp)
     })
+    # Keep the input available if writing the checkpoint fails.
+    benchmark_datasets[[dataset_name]] <- NULL
+    rm(dataset, data)
+    invisible(gc())
     benchmark <- checkpoint
     results <- benchmark$results
     test_prevalence <- benchmark$test_prevalence
@@ -943,6 +974,35 @@ rownames(test_prevalence) <- NULL
 rownames(cv_results) <- NULL
 print(results)
 print(round(100*mean_results, 1))
+balanced_accuracy_index <- cbind(
+  match(mean_summary$dataset, rownames(mean_results)),
+  match(mean_summary$method, colnames(mean_results))
+)
+if (anyNA(balanced_accuracy_index) || anyDuplicated(balanced_accuracy_index) ||
+    nrow(balanced_accuracy_index) != length(mean_results)) {
+  stop("Missing, unexpected or duplicate balanced-accuracy results.", call. = FALSE)
+}
+mean_balanced_accuracy <- matrix(
+  NA_real_, nrow = nrow(mean_results), ncol = ncol(mean_results),
+  dimnames = dimnames(mean_results)
+)
+mean_balanced_accuracy[balanced_accuracy_index] <- mean_summary$mean_balanced_accuracy
+cat("\nMean balanced accuracy (%):\n")
+print(round(100 * mean_balanced_accuracy, 1))
+mean_log_loss_results <- matrix(
+  NA_real_, nrow = nrow(mean_results), ncol = ncol(mean_results),
+  dimnames = dimnames(mean_results)
+)
+mean_log_loss_results[balanced_accuracy_index] <- mean_summary$mean_log_loss
+cat("\nMean log loss:\n")
+print(round(mean_log_loss_results, 4))
+mean_brier_score_results <- matrix(
+  NA_real_, nrow = nrow(mean_results), ncol = ncol(mean_results),
+  dimnames = dimnames(mean_results)
+)
+mean_brier_score_results[balanced_accuracy_index] <- mean_summary$mean_brier_score
+cat("\nMean Brier score (multiplied by 100):\n")
+print(round(100 * mean_brier_score_results, 1))
 print(test_prevalence)
 print(cv_results[
   cv_results$method %in% thiessen_methods & cv_results$selected,
@@ -951,7 +1011,7 @@ print(cv_results[
 cat("\nMean final metrics across datasets (each dataset weighted equally):\n")
 metric_summary <- aggregate(
   cbind(mean_accuracy, mean_balanced_accuracy, mean_macro_precision,
-        mean_macro_f1, mean_log_loss, mean_brier_score) ~ method,
+        mean_macro_f1, mean_log_loss, mean_brier_score, mean_auc) ~ method,
   data = mean_summary,
   FUN = mean
 )
@@ -968,7 +1028,6 @@ print(average_ranks)
 print(mean_results)
 print(colMeans(mean_results))
 print(lapply(as.data.frame(mean_results), function(x) median(x, na.rm = TRUE)))
-boxplot(mean_results, main = "Mean Accuracy Comparison", ylab = "Mean Accuracy", horizontal = TRUE)
 
 # Exclude datasets with missing or non-finite accuracy values.
 valid <- apply(mean_results, 1, function(x) all(is.finite(x)))
@@ -1023,7 +1082,18 @@ combined <- cbind(
   n_observations = observation_counts$n_observations[position]
 )
 
-accuracy <- mean_results
+log_loss_methods <- setdiff(names(methods), "Thiessen_No_Intercept_Tau")
+log_loss_labels <- c(
+  Thiessen_No_Intercept = "AV-Std",
+  Thiessen_Intercept_Tau = "AV-Tau",
+  dbarts = "BART",
+  RandomForest = "RF"
+)
+plot_labels <- ifelse(
+  log_loss_methods %in% names(log_loss_labels),
+  log_loss_labels[log_loss_methods], log_loss_methods
+)
+accuracy <- mean_results[, log_loss_methods, drop = FALSE]
 dataset_best <- apply(accuracy, 1L, mean, na.rm = TRUE)
 
 valid <- rowSums(!is.finite(accuracy)) == 0 &
@@ -1039,13 +1109,7 @@ relative_accuracy <- sweep(
   dataset_best[valid],
   "/"
 )
-
-boxplot(
-  relative_accuracy,
-  xlab = "Accuracy relative to the average of the datasets",
-  horizontal = TRUE
-)
-abline(v = 1, lty = 2,lwd=2, col = "red")
+colnames(relative_accuracy) <- plot_labels
 
 cat("Datasets excluded:", sum(!valid), "\n")
 cat("Valid datasets:", sum(valid), "\n")
@@ -1054,3 +1118,133 @@ cat("Datasets excluded:", sum(!valid), "\n")
 cat("Relative accuracy summary (min, 1st Qu., median, mean, 3rd Qu., max):\n")
 print(summary(relative_accuracy))
 
+log_loss_summary <- mean_summary[
+  mean_summary$method %in% log_loss_methods, , drop = FALSE
+]
+log_loss_index <- cbind(
+  match(log_loss_summary$dataset, rownames(mean_results)),
+  match(log_loss_summary$method, log_loss_methods)
+)
+if (anyNA(log_loss_index) || anyDuplicated(log_loss_index)) {
+  stop("Unexpected or duplicate dataset/method log-loss results.", call. = FALSE)
+}
+mean_log_loss <- matrix(
+  NA_real_, nrow = nrow(mean_results), ncol = length(log_loss_methods),
+  dimnames = list(rownames(mean_results), log_loss_methods)
+)
+mean_log_loss[log_loss_index] <- log_loss_summary$mean_log_loss
+valid_log_loss <- rowSums(!is.finite(mean_log_loss) | mean_log_loss < 0) == 0
+dataset_log_loss <- rowMeans(mean_log_loss)
+valid_log_loss <- valid_log_loss & is.finite(dataset_log_loss) & dataset_log_loss > 0
+if (!any(valid_log_loss)) {
+  stop("No datasets have valid log losses and a positive mean log loss.", call. = FALSE)
+}
+relative_log_loss <- sweep(
+  mean_log_loss[valid_log_loss, , drop = FALSE],
+  1L, dataset_log_loss[valid_log_loss], "/"
+)
+colnames(relative_log_loss) <- plot_labels
+cat("Datasets excluded from relative log loss:", sum(!valid_log_loss), "\n")
+print(summary(relative_log_loss))
+
+balanced_accuracy_plot <- mean_balanced_accuracy[, log_loss_methods, drop = FALSE]
+dataset_balanced_accuracy <- rowMeans(balanced_accuracy_plot)
+valid_balanced_accuracy <- rowSums(
+  !is.finite(balanced_accuracy_plot) |
+    balanced_accuracy_plot < 0 | balanced_accuracy_plot > 1
+) == 0 & is.finite(dataset_balanced_accuracy) & dataset_balanced_accuracy > 0
+if (!any(valid_balanced_accuracy)) {
+  stop("No datasets have valid balanced accuracies and a positive mean.", call. = FALSE)
+}
+relative_balanced_accuracy <- sweep(
+  balanced_accuracy_plot[valid_balanced_accuracy, , drop = FALSE],
+  1L, dataset_balanced_accuracy[valid_balanced_accuracy], "/"
+)
+colnames(relative_balanced_accuracy) <- colnames(relative_log_loss)
+cat("Datasets excluded from relative balanced accuracy:",
+    sum(!valid_balanced_accuracy), "\n")
+print(summary(relative_balanced_accuracy))
+
+mean_brier_score <- matrix(
+  NA_real_, nrow = nrow(mean_results), ncol = length(log_loss_methods),
+  dimnames = list(rownames(mean_results), log_loss_methods)
+)
+mean_brier_score[log_loss_index] <- log_loss_summary$mean_brier_score
+dataset_brier_score <- rowMeans(mean_brier_score)
+valid_brier_score <- rowSums(
+  !is.finite(mean_brier_score) | mean_brier_score < 0
+) == 0 & is.finite(dataset_brier_score) & dataset_brier_score > 0
+if (!any(valid_brier_score)) {
+  stop("No datasets have valid Brier scores and a positive mean.", call. = FALSE)
+}
+relative_brier_score <- sweep(
+  mean_brier_score[valid_brier_score, , drop = FALSE],
+  1L, dataset_brier_score[valid_brier_score], "/"
+)
+colnames(relative_brier_score) <- colnames(relative_log_loss)
+cat("Datasets excluded from relative Brier score:", sum(!valid_brier_score), "\n")
+print(summary(relative_brier_score))
+
+mean_auc <- matrix(
+  NA_real_, nrow = nrow(mean_results), ncol = length(log_loss_methods),
+  dimnames = list(rownames(mean_results), log_loss_methods)
+)
+mean_auc[log_loss_index] <- log_loss_summary$mean_auc
+dataset_auc <- rowMeans(mean_auc)
+valid_auc <- rowSums(!is.finite(mean_auc) | mean_auc < 0 | mean_auc > 1) == 0 &
+  is.finite(dataset_auc) & dataset_auc > 0
+if (!any(valid_auc)) {
+  stop("No datasets have valid AUCs and a positive mean.", call. = FALSE)
+}
+relative_auc <- sweep(
+  mean_auc[valid_auc, , drop = FALSE], 1L, dataset_auc[valid_auc], "/"
+)
+colnames(relative_auc) <- colnames(relative_log_loss)
+cat("Datasets excluded from relative ROC AUC:", sum(!valid_auc), "\n")
+print(summary(relative_auc))
+
+# When plotting results from an existing session, the setup above may not
+# have run. Create a separate directory without moving the old checkpoint.
+if (!exists("results_dir", inherits = FALSE)) {
+  results_root <- file.path(getwd(), "Binary_Classification_Real_World_Results")
+  if (!dir.exists(results_root) &&
+      !dir.create(results_root, recursive = TRUE, showWarnings = FALSE)) {
+    stop("Could not create results directory: ", results_root, call. = FALSE)
+  }
+  results_dir <- tempfile("run_", tmpdir = results_root)
+  if (!dir.create(results_dir, showWarnings = FALSE)) {
+    stop("Could not create run directory: ", results_dir, call. = FALSE)
+  }
+}
+
+save_boxplots <- function(path, plots, labels, relative = TRUE) {
+  grDevices::pdf(path, width = 6, height = 5.5)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  graphics::par(mfrow = c(1L, length(plots)), mar = c(4.5, 4.5, 0.5, 0.5),
+                las = 1, cex.axis = 0.75, cex.lab = 0.85)
+  for (i in seq_along(plots)) {
+    boxplot(plots[[i]], xlab = labels[[i]], horizontal = TRUE)
+    if (relative) abline(v = 1, lty = 2, lwd = 2, col = "red")
+  }
+}
+
+save_boxplots(
+  file.path(results_dir, "accuracy_balanced_accuracy.pdf"),
+  list(relative_accuracy, relative_balanced_accuracy),
+  c("Relative accuracy", "Relative balanced accuracy")
+)
+save_boxplots(
+  file.path(results_dir, "log_loss_brier_score.pdf"),
+  list(relative_log_loss, relative_brier_score),
+  c("Relative log loss", "Relative Brier score")
+)
+save_boxplots(file.path(results_dir, "auc.pdf"), list(relative_auc), "Relative ROC AUC")
+mean_accuracy_plot <- mean_results
+mean_accuracy_labels <- c(log_loss_labels, Thiessen_No_Intercept_Tau = "AV-Tau (no int.)")
+colnames(mean_accuracy_plot) <- ifelse(
+  colnames(mean_results) %in% names(mean_accuracy_labels),
+  mean_accuracy_labels[colnames(mean_results)], colnames(mean_results)
+)
+save_boxplots(file.path(results_dir, "mean_accuracy.pdf"), list(mean_accuracy_plot),
+              "Mean accuracy", relative = FALSE)
+message("Plots saved to: ", results_dir)

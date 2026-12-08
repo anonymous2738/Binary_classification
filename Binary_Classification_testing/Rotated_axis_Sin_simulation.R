@@ -12,19 +12,16 @@ library(ggplot2)
 
 # ----------------------- Settings ---------------------------
 n_train <- 1000L
-n_test <- 1000L
+n_test <- 2000L
 n_reps <- 1L         # one run per rotation angle and sinusoid amplitude
 n_tess <- 200L
-burn_in <- 2000L
-n_draws <- 500L
+burn_in <- 2500L
+n_draws <- 2500L
 n_chains <- 4L
-n_threads <- min(
-  n_chains,
-  max(1L, parallel::detectCores(logical = FALSE), na.rm = TRUE)
-)
+n_workers_requested <- 4L    # simultaneous settings; increase only if memory permits
 estimate_intercept <- TRUE  # original binary formulation
 hierarchical_shrinkage <- TRUE
-n_trees_bart <- 50L
+n_trees_bart <- 200L
 bart_k <- 2                  # explicit fixed setting, not tuned
 rf_trees <- 500L
 xgb_rounds <- 200L
@@ -36,6 +33,17 @@ amplitudes <- seq(0, 1, by = 0.1)                # includes 0.5
 representative_theta <- pi/6
 representative_alpha <- 0.5
 base_seed <- 2026L
+available_cores <- parallel::detectCores(logical = FALSE)
+if (is.na(available_cores) || available_cores < 1L) available_cores <- 1L
+if (length(n_workers_requested) != 1L || is.na(n_workers_requested) ||
+    n_workers_requested < 1L || n_workers_requested != as.integer(n_workers_requested)) {
+  stop("n_workers_requested must be a positive integer.")
+}
+n_workers <- min(n_workers_requested, available_cores,
+                 n_reps * max(length(rotation_angles), length(amplitudes)))
+n_threads <- min(n_chains, max(1L, available_cores %/% n_workers))
+message(sprintf("Running up to %d settings concurrently, with up to %d AddiVortes threads per setting.",
+                n_workers, n_threads))
 out_dir <- "Binary_Rotated_Sinusoid_Results"
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
@@ -127,13 +135,8 @@ validate_prob <- function(p, n, method) {
   pmin(1, pmax(0, as.numeric(p)))
 }
 
-predict_positive <- function(fit, x) {
-  p <- predict(fit, newdata = x, type = "mean")
-  validate_prob(p, nrow(x), "AddiVortes")
-}
-
 # Fit each algorithm once per dataset, except BART which is run in
-# two independent chains and pooled (equal numbers of posterior draws).
+# independent chains and pooled (equal numbers of posterior draws).
 # Test and optional heatmap points are predicted together to avoid refits.
 fit_predict <- function(x_train, y_train, x_new, seed) {
   if (length(unique(y_train)) != 2L) {
@@ -143,11 +146,11 @@ fit_predict <- function(x_train, y_train, x_new, seed) {
   out <- vector("list", length(models)); names(out) <- models
 
   announce_stage(sprintf("Fitting AddiVortes (%d chains)", n_chains))
-  av <- thiessen::thiessen(x_train, y_factor, control = control,
-                          seed = seed, chains = n_chains,
-                          threads = n_threads)
-  out[["AddiVortes"]] <- predict_positive(av, x_new)
-  rm(av)
+  out[["AddiVortes"]] <- validate_prob(
+    thiessen::thiessen(x_train, y_factor, control = control,
+                       seed = seed, chains = n_chains, threads = n_threads,
+                       x_test = x_new),
+    nrow(x_new), "AddiVortes")
   announce_stage("AddiVortes fit and predictions complete")
 
   bart_probs <- matrix(NA_real_, nrow = nrow(x_new), ncol = n_chains)
@@ -183,78 +186,107 @@ fit_predict <- function(x_train, y_train, x_new, seed) {
     params = list(objective = "binary:logistic", eval_metric = "logloss",
                   max_depth = 4L, eta = 0.05, nthread = xgb_threads,
                   subsample = 1, colsample_bytree = 1, seed = seed + 300L),
-    data = xgboost::xgb.DMatrix(x_train, label = y_train),
+    data = xgboost::xgb.DMatrix(x_train, label = y_train, nthread = xgb_threads),
     nrounds = xgb_rounds, verbose = 0
   )
   out[["XGBoost"]] <- validate_prob(
-    predict(booster, xgboost::xgb.DMatrix(x_new)), nrow(x_new), "XGBoost")
+    predict(booster, xgboost::xgb.DMatrix(x_new, nthread = xgb_threads)),
+    nrow(x_new), "XGBoost")
   announce_stage("XGBoost fit and predictions complete")
   out
 }
 
 scores <- function(p, y) {
   # Deterministic generating labels are also the true probabilities (0/1).
+  if (!all(c(0, 1) %in% y)) {
+    stop("Both classes must be present in the test data to calculate balanced accuracy.")
+  }
+  predicted <- as.integer(p > 0.5)
   q <- pmin(pmax(p, 1e-15), 1 - 1e-15)
-  c(accuracy = mean(as.integer(p > 0.5) == y),
+  c(accuracy = mean(predicted == y),
+    balanced_accuracy = mean(c(mean(predicted[y == 0] == 0),
+                               mean(predicted[y == 1] == 1))),
     brier = mean((p - y)^2),
+    mspe = mean((p - y)^2),
     log_loss = -mean(y * log(q) + (1 - y) * log1p(-q)))
 }
 
 # -------------------- Run both experiments ------------------
-run_experiment <- function(experiment, values, generator, representative) {
-  all_scores <- vector("list", n_reps * length(values))
+run_setting <- function(job, experiment, values, generator, representative) {
+  r <- job$replicate
+  j <- job$parameter_index
+  value <- values[j]
+  progress_state$current <- job$number
+  design <- make_design(r)
+  y_train <- generator(design$train, value)
+  y_test <- generator(design$test, value)
+  # Preselect the first repetition, not the best-performing fit.
+  keep_grid <- r == 1L && abs(value - representative) < 1e-10
+  x_new <- if (keep_grid) rbind(design$test, X_grid) else design$test
+  seed <- base_seed + 10000L * r + 10L * j +
+    if (experiment == "Sinusoid") 5000L else 0L
+  probs <- fit_predict(design$train, y_train, x_new, seed)
+  result_scores <- do.call(rbind, lapply(models, function(method) {
+    met <- scores(probs[[method]][seq_len(n_test)], y_test)
+    data.frame(experiment = experiment, replicate = r, parameter = value,
+               model = method, accuracy = unname(met["accuracy"]),
+               balanced_accuracy = unname(met["balanced_accuracy"]),
+               brier = unname(met["brier"]), mspe = unname(met["mspe"]),
+               log_loss = unname(met["log_loss"]))
+  }))
   surface <- NULL
-  idx <- 0L
-  for (r in seq_len(n_reps)) {
-    design <- make_design(r)
-    for (j in seq_along(values)) {
-      value <- values[j]
-      idx <- idx + 1L
-      progress_state$current <- progress_state$completed + 1L
-      parameter_label <- if (experiment == "Rotated axis") {
-        sprintf("%.1f deg", value * 180 / pi)
-      } else {
-        sprintf("%.2f amplitude", value)
-      }
-      elapsed <- as.numeric(difftime(Sys.time(), progress_state$started,
-                                     units = "secs"))
-      remaining <- progress_state$total - progress_state$completed
-      eta <- if (progress_state$completed > 0L) {
-        elapsed / progress_state$completed * remaining
-      } else {
-        Inf
-      }
-      message(sprintf(
-        "Starting %s | repetition %d/%d | %s | %d/%d done, %d remaining | elapsed %s | ETA %s",
-        experiment, r, n_reps, parameter_label,
-        progress_state$completed, progress_state$total, remaining,
-        format_duration(elapsed), format_duration(eta)
-      ))
-      y_train <- generator(design$train, value)
-      y_test <- generator(design$test, value)
-      # Preselect the first repetition, not the best-performing fit.
-      keep_grid <- r == 1L && abs(value - representative) < 1e-10
-      x_new <- if (keep_grid) rbind(design$test, X_grid) else design$test
-      seed <- base_seed + 10000L * r + 10L * j +
-        if (experiment == "Sinusoid") 5000L else 0L
-      probs <- fit_predict(design$train, y_train, x_new, seed)
-      all_scores[[idx]] <- do.call(rbind, lapply(models, function(method) {
-        met <- scores(probs[[method]][seq_len(n_test)], y_test)
-        data.frame(experiment = experiment, replicate = r, parameter = value,
-                   model = method, accuracy = unname(met["accuracy"]),
-                   brier = unname(met["brier"]), log_loss = unname(met["log_loss"]))
-      }))
-      if (keep_grid) {
-        surface <- data.frame(grid, True = generator(X_grid, representative))
-        for (method in models) {
-          surface[[method]] <- probs[[method]][n_test + seq_len(nrow(X_grid))]
-        }
-      }
-      finish_setting(experiment, r, value)
+  if (keep_grid) {
+    surface <- data.frame(grid, True = generator(X_grid, representative))
+    for (method in models) {
+      surface[[method]] <- probs[[method]][n_test + seq_len(nrow(X_grid))]
     }
   }
-  if (is.null(surface)) stop("Representative parameter is absent from sweep: ", experiment)
-  list(scores = do.call(rbind, all_scores), surface = surface)
+  list(scores = result_scores, surface = surface)
+}
+
+run_experiment <- function(experiment, values, generator, representative) {
+  if (!any(abs(values - representative) < 1e-10)) {
+    stop("Representative parameter is absent from sweep: ", experiment)
+  }
+  jobs <- expand.grid(parameter_index = seq_along(values), replicate = seq_len(n_reps))
+  jobs$number <- progress_state$completed + seq_len(nrow(jobs))
+  results <- vector("list", nrow(jobs))
+  workers <- min(n_workers, nrow(jobs))
+  if (workers > 1L) {
+    cl <- parallel::makeCluster(workers, type = "PSOCK", outfile = "")
+    on.exit(parallel::stopCluster(cl), add = TRUE)
+    parallel::clusterExport(cl, c(
+      "run_setting", "make_design", "generate_x", "fit_predict", "scores",
+      "validate_prob", "announce_stage", "progress_state",
+      "n_train", "n_test", "x_limits", "base_seed", "X_grid", "grid", "models",
+      "control", "n_chains", "n_threads", "n_trees_bart", "bart_k", "burn_in",
+      "n_draws", "rf_trees", "xgb_threads", "xgb_rounds"
+    ), envir = environment(run_setting))
+  }
+  for (first in seq.int(1L, nrow(jobs), by = workers)) {
+    indices <- first:min(first + workers - 1L, nrow(jobs))
+    batch <- lapply(indices, function(i) as.list(jobs[i, ]))
+    message(sprintf("Starting %s settings %d-%d/%d.",
+                    experiment, first, tail(indices, 1L), nrow(jobs)))
+    results[indices] <- if (workers > 1L) {
+      parallel::parLapply(cl, batch, run_setting, experiment = experiment,
+                          values = values, generator = generator,
+                          representative = representative)
+    } else {
+      lapply(batch, run_setting, experiment = experiment, values = values,
+             generator = generator, representative = representative)
+    }
+    for (i in indices) {
+      finish_setting(experiment, jobs$replicate[i], values[jobs$parameter_index[i]])
+    }
+  }
+  surfaces <- lapply(results, `[[`, "surface")
+  surfaces <- Filter(Negate(is.null), surfaces)
+  if (length(surfaces) != 1L) {
+    stop("Expected one representative surface for ", experiment,
+         "; found ", length(surfaces), ".")
+  }
+  list(scores = do.call(rbind, lapply(results, `[[`, "scores")), surface = surfaces[[1]])
 }
 
 rot <- run_experiment("Rotated axis", rotation_angles, rotated_axis, representative_theta)
@@ -364,7 +396,7 @@ summarise_scores <- function(d, metric) {
                se = se, lower = avg-half, upper = avg+half)
   }))
 }
-summary_scores <- do.call(rbind, lapply(c("accuracy", "brier", "log_loss"),
+summary_scores <- do.call(rbind, lapply(c("accuracy", "balanced_accuracy", "brier", "mspe", "log_loss"),
                                        function(m) summarise_scores(all_scores, m)))
 write.csv(summary_scores, file.path(out_dir, "Simulation_summary.csv"), row.names = FALSE)
 
@@ -376,7 +408,7 @@ plot_curves <- function(metric, ylab) {
   d$experiment <- factor(d$experiment, levels = c("Rotated axis", "Sinusoid"),
                         labels = c("Rotated axis: angle (degrees)", "Sinusoid: amplitude"))
   d$model <- factor(d$model, levels = models)
-  if (metric %in% c("accuracy", "brier")) {
+  if (metric %in% c("accuracy", "balanced_accuracy", "brier", "mspe")) {
     d$lower <- pmax(0, d$lower); d$upper <- pmin(1, d$upper)
   } else d$lower <- pmax(0, d$lower)
   p <- ggplot(d, aes(parameter_display, mean, colour = model, shape = model, group = model))
@@ -391,16 +423,21 @@ plot_curves <- function(metric, ylab) {
           panel.grid.major.y = element_line(colour = "grey92", linewidth = 0.3))
 }
 p_accuracy <- plot_curves("accuracy", "Classification accuracy")
+p_balanced_accuracy <- plot_curves("balanced_accuracy", "Balanced accuracy")
 p_brier <- plot_curves("brier", "Brier score")
+p_mspe <- plot_curves("mspe", "Probability MSPE")
 p_logloss <- plot_curves("log_loss", "Log loss")
 save_plot(p_accuracy, "Accuracy_rotation_sin", 9.2, 4.1)
+save_plot(p_balanced_accuracy, "Balanced_accuracy_rotation_sin", 9.2, 4.1)
 save_plot(p_brier, "Brier_rotation_sin", 9.2, 4.1)
+save_plot(p_mspe, "MSPE_rotation_sin", 9.2, 4.1)
 save_plot(p_logloss, "Logloss_rotation_sin", 9.2, 4.1)
 
 # Save settings and package versions for reproducibility.
 settings <- list(n_train = n_train, n_test = n_test, n_reps = n_reps,
                  n_tess = n_tess, burn_in = burn_in, n_draws = n_draws,
-                 n_chains = n_chains, n_threads = n_threads,
+                 n_chains = n_chains, n_workers_requested = n_workers_requested,
+                 n_workers = n_workers, n_threads = n_threads,
                  estimate_intercept = estimate_intercept,
                  hierarchical_shrinkage = hierarchical_shrinkage,
                  x_limits = x_limits, rotation_angles = rotation_angles,
@@ -409,6 +446,7 @@ settings <- list(n_train = n_train, n_test = n_test, n_reps = n_reps,
                  rf_trees = rf_trees, xgb_rounds = xgb_rounds, base_seed = base_seed)
 writeLines(capture.output(dput(settings), sessionInfo()), file.path(out_dir, "Settings_and_sessionInfo.txt"))
 if (interactive()) {
-  print(p_rot); print(p_sin); print(p_accuracy); print(p_brier); print(p_logloss)
+  print(p_rot); print(p_sin); print(p_accuracy); print(p_balanced_accuracy)
+  print(p_brier); print(p_mspe); print(p_logloss)
 }
 message("Finished. Results: ", normalizePath(out_dir))

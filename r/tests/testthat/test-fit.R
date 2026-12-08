@@ -159,6 +159,64 @@ test_that("the probit model fits a binary response", {
   expect_true(all(fitted(fit) >= 0 & fitted(fit) <= 1))
 })
 
+test_that("prediction-only probit matches predictions from retained draws", {
+  fixture <- small_fixture()
+  labels <- as.double(fixture$y >= stats::median(fixture$y))
+  test <- fixture$x[c(2, 9, 20), , drop = FALSE]
+  control <- small_control(outcome = probit_outcome())
+
+  for (chains in c(1L, 2L)) {
+    fit <- suppressWarnings(thiessen(fixture$x, labels, control, seed = 12,
+                                     chains = chains, threads = 1))
+    result <- thiessen(fixture$x, labels, control, seed = 12, chains = chains,
+                       threads = 1, x_test = test)
+    expect_type(result, "double")
+    expect_length(result, nrow(test))
+    expect_equal(result, predict(fit, test), tolerance = 1e-14)
+  }
+})
+
+test_that("prediction-only mode forges data frames and validates inputs", {
+  fixture <- small_fixture()
+  frame <- data.frame(y = factor(fixture$y >= median(fixture$y)),
+                      a = fixture$x[, 1], b = factor(fixture$x[, 2]))
+  test <- frame[c(2, 9, 20), c("a", "b")]
+  control <- small_control()
+  fit <- thiessen(y ~ a + b, frame, control, seed = 7, chains = 1)
+  result <- thiessen(y ~ a + b, frame, control, seed = 7, chains = 1,
+                     x_test = test)
+  expect_equal(result, predict(fit, test), tolerance = 1e-14)
+  expect_error(thiessen(fixture$x, fixture$y, control, chains = 1,
+                        x_test = fixture$x), "requires a probit")
+  expect_error(thiessen(fixture$x, frame$y, control, chains = 1,
+                        x_test = fixture$x[, 1, drop = FALSE]),
+               class = "thiessen_error")
+  expect_error(thiessen(fixture$x, frame$y, control, chains = 1,
+                        x_test = matrix(NA_real_, 1, 2)),
+               class = "thiessen_error")
+  wide <- matrix(seq_len(24) / 24, nrow = 4)
+  expect_warning(thiessen(wide, c(0, 1, 0, 1),
+                          small_control(outcome = probit_outcome()),
+                          chains = 1, x_test = wide),
+                 class = "thiessen_warning")
+})
+
+test_that("prediction-only mode supports adaptive probit intercepts", {
+  skip_if_not(core_experimental())
+  fixture <- small_fixture()
+  labels <- as.double(fixture$y >= median(fixture$y))
+  for (membership in list(NULL, soft_membership())) {
+    control <- small_control(
+      outcome = probit_outcome(estimate_intercept = TRUE, adaptive_shrinkage = TRUE),
+      mean_params = term_params(geometry = geometry_params(membership = membership))
+    )
+    fit <- thiessen(fixture$x, labels, control, seed = 31, chains = 1)
+    result <- thiessen(fixture$x, labels, control, seed = 31, chains = 1,
+                       x_test = fixture$x)
+    expect_equal(result, predict(fit, fixture$x), tolerance = 1e-14)
+  }
+})
+
 test_that("the heteroscedastic model fits", {
   fixture <- small_fixture()
 

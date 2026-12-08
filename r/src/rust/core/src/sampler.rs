@@ -235,6 +235,7 @@ pub struct Sampler {
     /// Calibrated scale of the prior sigma^2 ~ nu lambda / chi^2_nu.
     lambda: f64,
     kept: Posterior,
+    prediction_only: Option<PredictionSums>,
     /// The mean function at every training row summed over the kept
     /// draws, from the cached cell assignments at each `keep`; `None` once
     /// a kept draw had a soft tessellation, whose value is not a cell's.
@@ -258,6 +259,13 @@ pub struct Sampler {
 struct FitSums {
     scaled: Vec<f64>,
     response: Vec<f64>,
+}
+
+#[derive(Debug, Clone)]
+struct PredictionSums {
+    x: Data,
+    sums: Vec<f64>,
+    draws: usize,
 }
 
 /// The sampled state and fixed grid of the DART inclusion prior: the
@@ -987,6 +995,7 @@ impl Sampler {
             precision,
             lambda,
             kept: Posterior::with_capacity(draw_capacity, stores_intercept, stores_tau_sq),
+            prediction_only: None,
             fit_sums: Some(FitSums {
                 scaled: vec![0.0; n],
                 response: vec![0.0; n],
@@ -1269,6 +1278,25 @@ impl Sampler {
 
     /// Record the current state as a posterior draw.
     pub fn keep(&mut self) {
+        if let Some(mut prediction) = self.prediction_only.take() {
+            let mut values = vec![0.0; prediction.x.n_rows()];
+            let mut keys = Vec::new();
+            for tessellation in self.mean.tessellations() {
+                tessellation.for_each_value(
+                    &prediction.x,
+                    self.mean.geometry(),
+                    &mut keys,
+                    |i, value| values[i] += value,
+                );
+            }
+            let offset = self.offset();
+            for (sum, value) in prediction.sums.iter_mut().zip(values) {
+                *sum += maths::normal_cdf(self.scaler.unscale_y(value) + offset);
+            }
+            prediction.draws += 1;
+            self.prediction_only = Some(prediction);
+            return;
+        }
         let sigma_sq = (self.outcome.sigma2_mode().samples_global_sigma_sq()
             && self.variance.is_none())
         .then_some(self.sigma_sq);
@@ -1399,7 +1427,50 @@ impl Sampler {
 
     /// Number of draws kept so far.
     pub fn n_kept(&self) -> usize {
-        self.kept.n_draws()
+        self.prediction_only
+            .as_ref()
+            .map_or_else(|| self.kept.n_draws(), |prediction| prediction.draws)
+    }
+
+    /// Retain only sums of probit probabilities at the supplied test rows.
+    ///
+    /// # Errors
+    /// Rejects non-probit outcomes, invalid test data, and already kept draws.
+    pub fn enable_prediction_only(&mut self, x: &Data) -> Result<()> {
+        if self.outcome.as_probit().is_none() {
+            return Err(crate::error::invalid(
+                "outcome",
+                "prediction-only mode requires probit",
+            ));
+        }
+        if self.n_kept() != 0 || self.prediction_only.is_some() {
+            return Err(crate::error::invalid(
+                "sampler",
+                "prediction-only mode must start before keeping draws",
+            ));
+        }
+        crate::data::validate_predict(x, self.scaler.n_cols())?;
+        self.mean.geometry().check_codes(x)?;
+        self.kept = Posterior::empty();
+        self.fit_sums = None;
+        self.prediction_only = Some(PredictionSums {
+            x: self.scaler.scale_x(x),
+            sums: vec![0.0; x.n_rows()],
+            draws: 0,
+        });
+        Ok(())
+    }
+
+    /// Probability sums and draw count in prediction-only mode.
+    pub fn prediction_sums(&self) -> Option<(&[f64], usize)> {
+        self.prediction_only
+            .as_ref()
+            .map(|prediction| (prediction.sums.as_slice(), prediction.draws))
+    }
+
+    /// Input warnings recorded when this sampler was constructed.
+    pub fn warnings(&self) -> &[Warning] {
+        &self.warnings
     }
 
     /// Replace the response (caller scale; labels in {0, 1} under the
@@ -1847,6 +1918,27 @@ mod tests {
         let looped = sampler.finish().unwrap();
         assert_eq!(fitted.posterior(), looped.posterior());
         assert_eq!(fitted.in_sample_rmse(), looped.in_sample_rmse());
+    }
+
+    #[test]
+    fn prediction_only_does_not_store_draws() {
+        let (x, y) = labels(30);
+        let config = small().with_outcome(OutcomeConfig::probit());
+        let mut sampler = Sampler::new(&config, &x, &y, 7).unwrap();
+        sampler.enable_prediction_only(&x).unwrap();
+        for _ in 0..20 {
+            sampler.step();
+        }
+        for _ in 0..30 {
+            sampler.step();
+            sampler.keep();
+        }
+        assert_eq!(sampler.n_kept(), 30);
+        assert!(sampler.kept.tessellations().is_empty());
+        let (sums, count) = sampler.prediction_sums().unwrap();
+        let probabilities: Vec<_> = sums.iter().map(|sum| sum / count as f64).collect();
+        let expected = fit(&config, &x, &y, 7).unwrap().predict(&x).unwrap();
+        assert_eq!(probabilities, expected);
     }
 
     #[test]
